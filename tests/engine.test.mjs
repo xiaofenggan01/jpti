@@ -16,6 +16,7 @@ import {
   SCAN_KEY,
   mulberry32,
   shuffle,
+  separateAdjacent,
   createQuiz,
   firstUnanswered,
   score,
@@ -204,13 +205,14 @@ test('乱序真的打乱了：题目顺序和选项顺序都出现多种排列',
     for (const section of quiz.sections) {
       for (const question of section.questions ?? []) {
         if (!optionOrders.has(question.dim)) optionOrders.set(question.dim, new Set());
-        optionOrders.get(question.dim).add(question.options.map((option) => option.pole).join('>'));
+        // 同极有两种表述，键要带上文案才能区分完整排列
+        optionOrders.get(question.dim).add(question.options.map((option) => `${option.pole}:${option.text}`).join('|'));
       }
     }
   }
   assert.equal(optionOrders.size, DIMENSIONS.length);
   for (const [dim, orders] of optionOrders) {
-    assert.equal(orders.size, 2, `维度 ${dim} 的选项顺序只有 ${orders.size} 种，乱序没生效`);
+    assert.ok(orders.size >= 8, `维度 ${dim} 的选项顺序只有 ${orders.size} 种，乱序没生效`);
   }
   assert.ok(questionOrders.size > 40, `题目顺序只有 ${questionOrders.size} 种，乱序没生效`);
 });
@@ -230,14 +232,37 @@ test('乱序不改动源数据，选项的计分键和文案始终成对', () =>
           source.options.map((option) => option.pole).sort(),
         );
         for (const option of question.options) {
-          const origin = source.options.find((item) => item.pole === option.pole);
-          assert.equal(option.text, origin.text, `题目 ${question.id} 的计分键和文案错位`);
+          // 同一个极有两种表述，按键加文案成对匹配，不能只按键
+          const origin = source.options.find((item) => item.pole === option.pole && item.text === option.text);
+          assert.ok(origin, `题目 ${question.id} 的选项与源数据对不上：${option.text}`);
         }
       }
     }
   }
   assert.equal(JSON.stringify(QUESTIONS), before);
   assert.equal(JSON.stringify(LANDMINES), beforeMines);
+});
+
+test('同一极的两种表述不相邻：200 个种子逐题检查', () => {
+  for (let seed = 1; seed <= 200; seed += 1) {
+    const quiz = createQuiz(mulberry32(seed));
+    for (const section of quiz.sections) {
+      for (const question of section.questions ?? []) {
+        const poles = question.options.map((option) => option.pole);
+        for (let i = 1; i < poles.length; i += 1) {
+          assert.notEqual(poles[i], poles[i - 1], `种子 ${seed} 题目 ${question.id} 出现同极相邻：${poles.join(' ')}`);
+        }
+      }
+    }
+  }
+});
+
+test('separateAdjacent：数量超过一半无法隔开时原样返回', () => {
+  const input = [{ pole: 'a' }, { pole: 'a' }, { pole: 'a' }, { pole: 'b' }];
+  const out = separateAdjacent(input);
+  assert.deepEqual(out.map((item) => item.pole), ['a', 'a', 'a', 'b']);
+  assert.equal(separateAdjacent([{ pole: 'a' }]).length, 1);
+  assert.deepEqual(separateAdjacent([], (item) => item.pole), []);
 });
 
 test('shuffle 返回新数组，元素是原集合的一个排列', () => {

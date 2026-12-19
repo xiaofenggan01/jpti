@@ -129,8 +129,8 @@ async function waitForCard(page, index) {
 /** 答当前题：点指定位置的选项，等自动前进到下一题。 */
 async function answerCurrent(page, pick, from) {
   const options = await page.$$('.quiz-card .option');
-  assert.ok(options.length === 2, `第 ${from + 1} 题的选项数量不是 2`);
-  await tap(options[pick]);
+  assert.ok(options.length >= 3 && options.length <= 4, `第 ${from + 1} 题的选项数量不在 3 到 4 之间`);
+  await tap(options[Math.min(pick, options.length - 1)]);
   await waitForCard(page, from + 1);
 }
 
@@ -566,6 +566,7 @@ try {
     assert.equal(back.checked, 1, '返回后已选状态丢了');
     assert.equal(back.next, true);
     const promptFirst = back.prompt;
+    await page.screenshot({ path: join(OUT, 'render-1280-quiz-answered.png') });
 
     // 下一题跳过不改答案
     await tapSelector(page, '[data-nav="1"]');
@@ -611,6 +612,9 @@ try {
       count: document.getElementById('progress-count').textContent,
     }));
     assert.deepEqual(scanState, { pressed: ['none'], count: '已答 21 / 21' });
+    await page.$eval('.quiz-card', (element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await sleep(200);
+    await page.screenshot({ path: join(OUT, 'render-1280-scan.png'), fullPage: false });
     // 勾任意雷点会替换以上都不雷
     const extra = mines[5];
     const extraId = await page.evaluate((element) => element.dataset.mine, extra);

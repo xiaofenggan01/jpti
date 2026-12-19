@@ -84,6 +84,49 @@ export function shuffle(list, rng = Math.random) {
 }
 
 /**
+ * 背景：选项乱序后，同一个极的两种表述可能挨在一起，一眼能看出它们是一伙的。
+ * 设计意图：洗完牌再做一次重排，让相邻选项的键尽量不同。贪心策略：每次从
+ *           剩余里挑一个键不等于上一个的；有多余时优先挑剩余最多的那一组。
+ *           当最大键数量超过总数一半时无解，原样返回。
+ * 约束：返回新数组，元素是原集合的排列；keyOf 缺省取选项的 pole。
+ */
+export function separateAdjacent(list, keyOf = (item) => item.pole) {
+  const remaining = new Map();
+  for (const item of list) {
+    const key = keyOf(item);
+    remaining.set(key, (remaining.get(key) ?? 0) + 1);
+  }
+  const limit = Math.ceil(list.length / 2);
+  for (const size of remaining.values()) {
+    if (size > limit) {
+      return list.slice();
+    }
+  }
+  const out = [];
+  let previous = null;
+  for (let i = 0; i < list.length; i += 1) {
+    const lastRound = i === list.length - 1;
+    let candidates = [...remaining.keys()].filter((key) => key !== previous);
+    if (candidates.length === 0) {
+      return list.slice();
+    }
+    let key;
+    if (lastRound) {
+      key = candidates[0];
+    } else {
+      key = candidates.reduce((a, b) => (remaining.get(b) > remaining.get(a) ? b : a));
+    }
+    remaining.set(key, remaining.get(key) - 1);
+    if (remaining.get(key) === 0) {
+      remaining.delete(key);
+    }
+    previous = key;
+    out.push(list.find((item) => keyOf(item) === key && !out.includes(item)));
+  }
+  return out;
+}
+
+/**
  * 背景：答题区要按四段渲染，题目和选项都要乱序，页面拿到的模型必须自洽。
  * 设计意图：在这里一次做完打乱和分段，页面直接照着 sections 渲染，不再自己排序。
  *           雷点扫描的 12 项同样乱序，以上都不雷固定留在最后，它排中间会让人误选。
@@ -105,7 +148,7 @@ export function createQuiz(rng = Math.random) {
         id: question.id,
         dim: question.dim,
         prompt: question.prompt,
-        options: shuffle(question.options, rng),
+        options: separateAdjacent(shuffle(question.options, rng)),
       })),
     });
   });

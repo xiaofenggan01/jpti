@@ -99,7 +99,7 @@ function dataStrings() {
   return out;
 }
 
-test('题库结构：四维各 5 题，每题两个选项分属该维两极，雷点 12 个', () => {
+test('题库结构：四维各 5 题，每题 3 到 4 个选项且两极都在，雷点 12 个', () => {
   assert.equal(DIMENSIONS.length, 4);
   assert.equal(QUESTIONS.length, 20);
   assert.equal(new Set(DIMENSIONS.map((dimension) => dimension.key)).size, 4);
@@ -112,8 +112,21 @@ test('题库结构：四维各 5 题，每题两个选项分属该维两极，�
     const questions = QUESTIONS.filter((question) => question.dim === dimension.key);
     assert.equal(questions.length, 5, `维度 ${dimension.key} 应有 5 题`);
     for (const question of questions) {
-      assert.equal(question.options.length, 2, `题目 ${question.id} 应有两个选项`);
-      assert.deepEqual(question.options.map((option) => option.pole).sort(), [...poles].sort(), `题目 ${question.id} 的两极不对`);
+      assert.ok(
+        question.options.length >= 3 && question.options.length <= 4,
+        `题目 ${question.id} 的选项数量应在 3 到 4 之间，实际 ${question.options.length}`,
+      );
+      for (const option of question.options) {
+        assert.ok(poles.includes(option.pole), `题目 ${question.id} 的计分键 ${option.pole} 不属于维度 ${dimension.key}`);
+      }
+      for (const pole of poles) {
+        assert.ok(
+          question.options.some((option) => option.pole === pole),
+          `题目 ${question.id} 缺少 ${pole} 极的选项`,
+        );
+      }
+      const texts = question.options.map((option) => option.text);
+      assert.equal(new Set(texts).size, texts.length, `题目 ${question.id} 有重复选项`);
       assert.ok(question.prompt.length > 0);
     }
   }

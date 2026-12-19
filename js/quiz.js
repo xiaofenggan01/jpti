@@ -61,6 +61,9 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onNavigat
   let items = [];
   let cellList = [];
   let advanceToken = 0;
+  // 同一个极有两种表述，选中的是哪一种要单独记，否则回看时同极选项会一起亮。
+  // 键是题目 id，值是选项在题卡里的下标；刷新恢复后没有记录，回落到该极第一个表述。
+  const pickedIndex = new Map();
 
   function flatten() {
     items = [];
@@ -85,8 +88,8 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onNavigat
       const question = item.question;
       const options = question.options
         .map(
-          (option) =>
-            `<button type="button" class="option" role="radio" aria-checked="false" data-q="${question.id}" data-pole="${option.pole}">` +
+          (option, position) =>
+            `<button type="button" class="option" role="radio" aria-checked="false" data-q="${question.id}" data-pole="${option.pole}" data-oi="${position}">` +
             `<span>${escapeHtml(option.text)}</span><span class="option-mark">${CHECK_ICON}</span></button>`,
         )
         .join('');
@@ -131,8 +134,22 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onNavigat
     });
     count.textContent = `已答 ${done} / ${items.length}`;
 
+    // 每道题内按题目 id 分组，只在答案极匹配的选项里点亮被选中的那一个表述
+    const groups = new Map();
     for (const button of root.querySelectorAll('.option')) {
-      button.setAttribute('aria-checked', String(answers[button.dataset.q] === button.dataset.pole));
+      const qid = button.dataset.q;
+      if (!groups.has(qid)) groups.set(qid, []);
+      groups.get(qid).push(button);
+    }
+    for (const [qid, buttons] of groups) {
+      const answer = answers[qid];
+      const wanted = pickedIndex.get(qid);
+      const match = buttons.map((button) => answer === button.dataset.pole);
+      const first = match.indexOf(true);
+      buttons.forEach((button, position) => {
+        const chosen = match[position] && (wanted === undefined ? position === first : wanted === position);
+        button.setAttribute('aria-checked', String(chosen));
+      });
     }
     const scan = Array.isArray(answers[SCAN_KEY]) ? answers[SCAN_KEY] : [];
     for (const button of root.querySelectorAll('.mine-option')) {
@@ -155,6 +172,7 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onNavigat
     const option = event.target.closest('.option');
     if (option) {
       const from = state.current;
+      pickedIndex.set(option.dataset.q, Number(option.dataset.oi));
       onAnswer(option.dataset.q, option.dataset.pole);
       const token = ++advanceToken;
       setTimeout(() => {
@@ -183,6 +201,7 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onNavigat
   return {
     render(next) {
       state = next;
+      pickedIndex.clear();
       flatten();
       cells.innerHTML = items.map(() => '<li class="progress-cell"><span></span></li>').join('');
       cells.setAttribute('aria-hidden', 'true');

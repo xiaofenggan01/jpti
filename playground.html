@@ -169,8 +169,14 @@ for (const code of ['POP', 'SODA', 'FIELD']) {
 
 const demo = document.getElementById('quiz-demo');
 const demoQuestions = [
-  { prompt: '示例题一：题干放这里，字号 17px，行高 1.75。', options: ['选项甲，选中后短暂停顿自动前进。', '选项乙，效果一样。'] },
-  { prompt: '示例题二：换题时整卡淡入上移，进度格在真实页面吸顶。', options: ['继续点着玩。', '随便选一个。'] },
+  {
+    prompt: '示例题一：题干放这里，字号 17px，行高 1.75。',
+    options: ['选项甲，选中后短暂停顿自动前进。', '选项乙，效果一样。', '选项丙，每题三到四个选项。'],
+  },
+  {
+    prompt: '示例题二：换题时整卡淡入上移，进度格在真实页面吸顶。',
+    options: ['继续点着玩。', '随便选一个。', '四个也放得下。'],
+  },
 ];
 let demoIndex = 0;
 let demoPicked = -1;
