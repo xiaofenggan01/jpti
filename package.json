@@ -1,0 +1,12 @@
+{
+  "name": "jpti",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "JPTI 地雷系检测：21 道题，测出你是 16 种雷里的哪一种",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/",
+    "check": "node test/render-check.mjs"
+  }
+}
