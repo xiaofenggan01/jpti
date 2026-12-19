@@ -6,6 +6,7 @@
   "description": "JPTI 地雷系检测：21 道题，测出你是 16 种雷里的哪一种",
   "license": "MIT",
   "scripts": {
+    "start": "node test/serve.mjs",
     "test": "node --test \"tests/**/*.test.mjs\"",
     "check": "node test/render-check.mjs"
   }

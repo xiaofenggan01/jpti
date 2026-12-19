@@ -319,7 +319,7 @@ button {
 
 .progress-count {
   flex: none;
-  font: 700 13px/1 var(--font-mono);
+  font: 700 14.5px/1.4 var(--font-mono);
   white-space: nowrap;
 }
 
@@ -362,7 +362,7 @@ button {
 
 .section-count {
   margin-left: auto;
-  font: 700 13px/1.4 var(--font-mono);
+  font: 700 14.5px/1.4 var(--font-mono);
 }
 
 .quiz-section.is-locked .section-head {
@@ -405,12 +405,12 @@ button {
 .q-prompt {
   font-size: 16px;
   font-weight: 700;
-  line-height: 1.6;
+  line-height: 1.75;
 }
 
 .q-num {
   margin-right: 6px;
-  font: 700 13px/1 var(--font-mono);
+  font: 700 14.5px/1.4 var(--font-mono);
   color: var(--ink-soft);
 }
 
@@ -432,7 +432,7 @@ button {
   border-radius: var(--radius-sm);
   background: var(--white);
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.75;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
@@ -660,8 +660,8 @@ button {
   border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
   background: var(--cream);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.75;
 }
 
 .mine-cell .icon {
@@ -716,7 +716,7 @@ button {
   grid-column: 2;
   display: flex;
   justify-content: space-between;
-  font-size: 13.5px;
+  font-size: 14.5px;
 }
 
 .dim-poles .is-win {
@@ -746,7 +746,7 @@ button {
   border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--yellow);
-  font: 700 14px/1 var(--font-mono);
+  font: 700 14.5px/1 var(--font-mono);
 }
 
 .quote-list {
@@ -784,7 +784,7 @@ button {
   padding: 2px 4px;
   border: 2px solid var(--ink);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 800;
   text-align: center;
 }
@@ -825,7 +825,7 @@ button {
   border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
   background: var(--cream);
-  font-size: 13px;
+  font-size: 14.5px;
   text-align: center;
 }
 
@@ -847,7 +847,7 @@ button {
 
 .site-foot {
   padding-bottom: 48px;
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--ink-soft);
   text-align: center;
 }
@@ -988,10 +988,6 @@ button {
 @media (max-width: 380px) {
   .mine-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .progress-count {
-    font-size: 12px;
   }
 }
 
