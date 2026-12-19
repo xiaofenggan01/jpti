@@ -7,7 +7,7 @@
  * 否则这里请求的 800 会被浏览器合成加粗。
  *
  * 结果区的类名是 result.js 的渲染契约，步骤 7 按这里的结构输出：
- *   .type-card > .type-card-sticker + .type-card-body(.type-code .type-name .type-line .type-meta)
+ *   .type-card > .type-card-sticker + .type-card-body(.type-code .type-name .type-line .type-meta > .type-meta-item)
  *   .block > .block-title + 内容
  *   .mine-grid > .mine-cell(.is-hit)   宽屏四列三行，窄屏三列四行
  *   .dim-list > .dim(.dim-name .dim-bar > .dim-fill[style*=--pct] + .dim-poles > .is-win)
@@ -568,8 +568,15 @@ button {
 }
 
 .type-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
   margin-top: 4px;
   font-size: 14.5px;
+}
+
+.type-meta-item {
+  white-space: nowrap;
 }
 
 .type-meta .num {
@@ -604,6 +611,20 @@ button {
 
 .block p {
   font-size: 15.5px;
+}
+
+.analysis-item {
+  display: grid;
+  gap: 6px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 .block-note {

@@ -2,6 +2,18 @@
 
 时间倒序。每次改动完成后立即更新，不积压补写。
 
+## 2026-12-19 19:42
+
+### [FEAT] 结果页、分享视图与雷型卡
+
+| 字段 | 内容 |
+|---|---|
+| **问题/需求** | 答完题要出雷型页，能保存一张雷型卡，复制一条分享链接 |
+| **根因/方案** | 写 js/result.js 按样式契约渲染本人结果和分享视图；写 js/share.js 用 Canvas 2D 画 1080 乘 1440 的雷型卡并在弹层展示，复制链接先走 Clipboard API 再降级到 execCommand |
+| **改动范围** | js/result.js、js/share.js、css/jpti.css、docs/screenshots/step7-*.png、docs/FEATURES.md |
+| **影响面** | 结果页、分享视图、弹层上线。css/jpti.css 补了 .analysis-item、.sr-only、.type-meta-item 三条规则 |
+| **状态** | ✅ 已完成 |
+
 ## 2026-12-19 19:10
 
 ### [FEAT] 全站样式、答题区与主入口
