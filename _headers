@@ -1,0 +1,7 @@
+# 站点没有用户输入、没有站外请求，按这个事实收紧响应头。
+# style-src 带 unsafe-inline 是因为雪碧图和四维倾向条用 style 属性；
+# img-src 带 data: 是因为雷型卡在弹层里用 Canvas 导出的 data URL 展示。
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'

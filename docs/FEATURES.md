@@ -125,3 +125,4 @@
 - **历史沿革**：
   - [2026-12-19] 初始需求：按用户规则，网页成果先存 GitHub 再发版，最后给在线网址。
   - [2026-12-19] 配置就绪：wrangler.jsonc、发布工作流和 dist 拼装脚本已入库。仓库还缺 CLOUDFLARE_API_TOKEN 和 CLOUDFLARE_ACCOUNT_ID 两个 Secrets，没配之前发 Release 会在部署这一步失败。
+  - [2026-12-19] 首次发布：用户指定用本机 wrangler 先发，线上地址 jpti.yecan88325.workers.dev，资源路径与线上冒烟核对通过。CI 部署仍未验证。

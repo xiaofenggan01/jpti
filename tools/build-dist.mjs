@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
 
-const FILES = ['index.html'];
+const FILES = ['index.html', '_headers'];
 const DIRECTORIES = ['css', 'js', 'assets'];
 
 function main() {

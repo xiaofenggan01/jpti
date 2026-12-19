@@ -2,6 +2,18 @@
 
 时间倒序。每次改动完成后立即更新，不积压补写。
 
+## 2026-12-19 23:42
+
+### [REFACTOR] 发版前审查修复与首次发布
+
+| 字段 | 内容 |
+|---|---|
+| **问题/需求** | 发版前 diff 审查发现死代码和安全头缺失；og:image 是相对路径，多数社交平台抓不到 |
+| **根因/方案** | 审查在主线完成（审查子代理两次被上游 503 打断）。修掉：删未被引用的 .hazard 规则和 i-alert 图标；STICKER_IDS 从死导出改为内容测试的断言面；删 wrangler.jsonc 里指向不存在文件的 $schema；og:image 和新增的 og:url 改为线上绝对地址；新增 _headers 收紧 CSP、nosniff、Referrer-Policy |
+| **改动范围** | css/jpti.css、index.html、wrangler.jsonc、_headers、tools/build-dist.mjs、tests/content.test.mjs |
+| **影响面** | 站点运行逻辑无变化，测试 33 条全过。首次发布已按用户指示用本机 wrangler 完成，线上冒烟通过；GitHub Action 的 CI 部署待仓库配 Secrets |
+| **状态** | ✅ 已完成 |
+
 ## 2026-12-19 21:31
 
 ### [DOCS] 发布说明与方法论

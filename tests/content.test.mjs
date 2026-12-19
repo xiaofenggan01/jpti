@@ -22,6 +22,7 @@ import {
 import { TYPES, TYPE_ORDER, ANALYSIS_LABELS } from '../js/data/types.js';
 import { TYPE_CODES, HIDDEN_CODES, MAX_HITS } from '../js/engine.js';
 import { collectDisplayChars, parseChars } from '../tools/subset-font.mjs';
+import { STICKER_IDS, stickerSvg } from '../js/stickers.js';
 
 /** 已批方案里的一句话，逐字比对用。 */
 const APPROVED_LINES = {
@@ -149,6 +150,15 @@ test('雷型表：16 个四维组合各出现一次，文案表与引擎的代�
   for (const code of hidden) {
     assert.deepEqual(TYPES[code].poles, [], `${code} 是隐藏型，不带四维`);
     assert.equal(TYPES[code].code, code);
+  }
+});
+
+test('贴纸：每个雷型的贴纸键都有生成器，18 个键各不相同', () => {
+  assert.deepEqual([...STICKER_IDS].sort(), [...new Set(TYPE_ORDER.map((code) => TYPES[code].sticker))].sort());
+  for (const code of TYPE_ORDER) {
+    assert.ok(STICKER_IDS.includes(TYPES[code].sticker), `${code} 的贴纸键 ${TYPES[code].sticker} 没有生成器`);
+    const svg = stickerSvg(TYPES[code].sticker, { size: 100 });
+    assert.ok(!/undefined|NaN|Infinity/.test(svg), `${code} 的贴纸里混进了脏值`);
   }
 });
 

@@ -265,7 +265,8 @@ classDiagram
 ## 十五、部署
 
 - 沿用 shuangchan-live2d 的做法：发 Release 触发 GitHub Action，用 wrangler-action 发布到 Cloudflare Workers Static Assets，静态目录为 dist/。
-- 发布目录由 tools/build-dist.mjs 拼装：index.html 加 css、js、assets 三个目录，测试、工具和文档不进 dist/。清单里列的路径缺一个就报错退出。
+- 发布目录由 tools/build-dist.mjs 拼装：index.html、_headers 加 css、js、assets 三个目录，测试、工具和文档不进 dist/。清单里列的路径缺一个就报错退出。
+- 首次发布按用户指示用本机 wrangler 完成，线上地址 jpti.yecan88325.workers.dev。CI 部署待仓库配置 Secrets。
 - 回退方案：重新发布上一个 tag，约 2 分钟。
 
 ## 十六、待确认事项

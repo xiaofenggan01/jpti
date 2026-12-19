@@ -399,21 +399,25 @@ try {
     const { page } = await openPage(browser, VIEWPORTS[3]);
     await page.goto(`${base}/`, { waitUntil: 'networkidle0' });
     const meta = await page.evaluate(async () => {
+      // og:image 必须是绝对地址，社交平台的爬虫不带来源上下文
       const cover = document.querySelector('meta[property="og:image"]').content;
-      const response = await fetch(cover);
+      const ogUrl = document.querySelector('meta[property="og:url"]').content;
+      const response = await fetch('assets/og-cover.png');
       return {
         cover,
+        ogUrl,
         status: response.status,
         type: response.headers.get('content-type'),
         preload: document.querySelector('link[rel="preload"][as="font"]')?.getAttribute('href'),
       };
     });
-    assert.equal(meta.cover, 'assets/og-cover.png');
+    assert.match(meta.cover, /^https:\/\/[^/]+\/assets\/og-cover\.png$/, `og:image 不是绝对地址：${meta.cover}`);
+    assert.match(meta.ogUrl, /^https:\/\/[^/]+\/$/, `og:url 不是绝对地址：${meta.ogUrl}`);
     assert.equal(meta.status, 200);
     assert.equal(meta.type, 'image/png');
     assert.equal(meta.preload, 'assets/fonts/zcool-qingke-huangyou-subset.woff2');
     await page.close();
-    return `脚本 ${mainJs.split('/').pop()}，样式 ${css.split('/').pop()}`;
+    return `og 绝对地址 ${meta.cover.split('/').slice(2).join('/')}`;
   });
 
   await check('首页：18 张贴纸，标题字体已加载，零 emoji，图标全是内联 SVG', async () => {
