@@ -1,13 +1,16 @@
 /**
- * 背景：答题区要按四段堆叠渲染，每段答完点继续才展开下一段，已答的题留在页面上可以改。
- *       顶部吸顶 21 格进度格，答一题翻开一格。
+ * 背景：答题区采用渐进式披露，一次只显示一题。用户 2026-12-20 指示：21 道题改成
+ *       每次只答一题，同时兼顾方便阅读。吸顶进度格、上一题返回、题卡上的段名与题号
+ *       共同承担阅读上下文。
  * 设计意图：本文件只管渲染和把用户动作转成回调，不保存答案、不切视图。
- *           状态由 main.js 持有，变化后调用 sync 原地更新，不整段重绘，
- *           这样点选项时滚动位置和焦点都不动。
- *           渲染只在换了一套乱序题目时发生，刷新页面恢复进度走的是 sync。
- * 约束：选项按钮上带 data-pole，计分键跟着选项走，乱序后点击拿到的仍是这个键。
- *       以上都不雷与 12 个雷点互斥，勾选逻辑在 nextScan 里。
- *       题干和选项文案来自题库，插入页面时统一转义。
+ *           状态由 main.js 持有，变化后调用 sync 原地更新当前题卡的选中态和进度格。
+ *           renderCard 只重建当前一张题卡，每次切换带淡入上移动画。
+ *           二选一选中后停 320 毫秒让反馈可见，再自动前进；期间用户点了上一题就取消前进。
+ *           回看已答题时出现下一题按钮，不改答案也能跳过。
+ *           雷点扫描是最后一屏：12 项多选加互斥的以上都不雷，点生成雷型卡交回调。
+ * 约束：选项按钮带 data-pole，计分键跟着选项走；以上都不雷与雷点互斥在 nextScan 里。
+ *       题干与选项来自题库静态数据，插入页面前统一转义。
+ *       回调：onAnswer(id, pole)、onScan(ids)、onNavigate(index)、onGenerate()。
  */
 
 import { SCAN_KEY } from './engine.js';
@@ -15,6 +18,7 @@ import { LANDMINES, NONE_OPTION } from './data/questions.js';
 
 const CHECK_ICON = '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>';
 const MINE_ICON = '<svg class="icon" aria-hidden="true"><use href="#i-mine"/></svg>';
+const ADVANCE_DELAY = 320;
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]);
@@ -47,98 +51,85 @@ function isAnswered(answers, id) {
 }
 
 /**
- * 背景：main.js 持有题目乱序、答案和已展开的段数，这里负责把它们画出来。
- * 设计意图：render 重建整段 DOM，只在换了一套乱序题目时调用；
- *           sync 原地同步答案和展开状态，每次答题都调用，开销很小。
- *           事件用根节点委托，重建 DOM 不用重新绑定。
- * 约束：root 是 #quiz-sections，cells 是 #progress-cells，count 是 #progress-count。
- *       onAnswer(questionId, pole)、onScan(ids)、onUnlock(nextIndex) 由调用方提供。
- *       focusQuestion 的 delay 毫秒用于等展开动画结束，调用方在刚展开了一段时传 360。
+ * 背景：main.js 持有题目乱序、答案和当前题号，这里负责把它们画出来。
+ * 设计意图：render 把 21 个条目拍平成数组，建进度格，再画当前一张题卡。
+ *           go 题时整卡重建，动画走 CSS 的 q-in；sync 只改类名与 aria，不重建。
+ * 约束：root 是 #quiz-stage，cells 是 #progress-cells，count 是 #progress-count。
  */
-export function createQuizView({ root, cells, count, onAnswer, onScan, onUnlock }) {
+export function createQuizView({ root, cells, count, onAnswer, onScan, onNavigate, onGenerate }) {
   let state = null;
-  let order = [];
+  let items = [];
   let cellList = [];
-  let sections = [];
+  let advanceToken = 0;
 
-  function build() {
-    order = [];
-    const parts = [];
-    state.quiz.sections.forEach((section, index) => {
-      let body = '';
-      let total = 0;
+  function flatten() {
+    items = [];
+    for (const section of state.quiz.sections) {
       if (section.kind === 'choice') {
-        total = section.questions.length;
-        body = section.questions
-          .map((question) => {
-            order.push(question.id);
-            const number = String(order.length).padStart(2, '0');
-            const options = question.options
-              .map(
-                (option) =>
-                  `<button type="button" class="option" role="radio" aria-checked="false" data-q="${question.id}" data-pole="${option.pole}">` +
-                  `<span>${escapeHtml(option.text)}</span><span class="option-mark">${CHECK_ICON}</span></button>`,
-              )
-              .join('');
-            return (
-              `<div class="q" data-q="${question.id}" role="radiogroup" aria-labelledby="q-label-${question.id}">` +
-              `<p class="q-prompt" id="q-label-${question.id}"><span class="q-num">${number}</span>${escapeHtml(question.prompt)}</p>` +
-              `<div class="q-options">${options}</div></div>`
-            );
-          })
-          .join('');
-        body += `<div class="section-foot"><button type="button" class="btn btn-secondary" data-continue="${index + 1}" disabled>继续</button></div>`;
+        for (const question of section.questions) {
+          items.push({ kind: 'choice', title: section.title, question });
+        }
       } else {
-        order.push(SCAN_KEY);
-        total = section.landmines.length;
-        const mines = section.landmines
-          .map(
-            (landmine) =>
-              `<button type="button" class="mine-option" aria-pressed="false" data-mine="${landmine.id}">` +
-              `<span>${escapeHtml(landmine.text)}</span>${MINE_ICON}</button>`,
-          )
-          .join('');
-        body =
-          `<p class="q-prompt"><span class="q-num">${String(order.length).padStart(2, '0')}</span>${escapeHtml(section.prompt)}</p>` +
-          `<div class="scan-grid" role="group" aria-label="雷点">${mines}</div>` +
-          `<button type="button" class="mine-option" aria-pressed="false" data-mine="${NONE_OPTION.id}">` +
-          `<span>${escapeHtml(section.none.text)}</span>${MINE_ICON}</button>`;
+        items.push({ kind: 'scan', title: section.title, section });
       }
-      parts.push(
-        `<section class="quiz-section" data-index="${index}" aria-labelledby="section-title-${index}">` +
-          `<header class="section-head"><h2 class="section-title" id="section-title-${index}">${escapeHtml(section.title)}</h2>` +
-          `<span class="section-count"></span></header>` +
-          `<div class="section-body"><div class="section-clip"><div class="section-content">${body}</div></div></div></section>`,
-      );
-    });
-    root.innerHTML = parts.join('');
-    cells.innerHTML = order.map(() => '<li class="progress-cell"><span></span></li>').join('');
-    cells.setAttribute('aria-hidden', 'true');
-    cellList = [...cells.children];
-    sections = [...root.querySelectorAll('.quiz-section')].map((element, index) => {
-      const source = state.quiz.sections[index];
-      return {
-        element,
-        kind: source.kind,
-        total: source.kind === 'choice' ? source.questions.length : source.landmines.length,
-        count: element.querySelector('.section-count'),
-        body: element.querySelector('.section-body'),
-        foot: element.querySelector('.section-foot'),
-        continueButton: element.querySelector('[data-continue]'),
-        questions: [...element.querySelectorAll('.q')].map((block) => block.dataset.q),
-      };
-    });
+    }
+  }
+
+  function renderCard() {
+    const index = Math.min(Math.max(state.current, 0), items.length - 1);
+    state.current = index;
+    const item = items[index];
+    let body = '';
+    let controls = index > 0 ? '<button type="button" class="btn btn-ghost" data-nav="-1">上一题</button>' : '';
+    if (item.kind === 'choice') {
+      const question = item.question;
+      const options = question.options
+        .map(
+          (option) =>
+            `<button type="button" class="option" role="radio" aria-checked="false" data-q="${question.id}" data-pole="${option.pole}">` +
+            `<span>${escapeHtml(option.text)}</span><span class="option-mark">${CHECK_ICON}</span></button>`,
+        )
+        .join('');
+      body =
+        `<div class="q" role="radiogroup" aria-labelledby="q-label">` +
+        `<p class="q-prompt" id="q-label">${escapeHtml(question.prompt)}</p>` +
+        `<div class="q-options">${options}</div></div>`;
+      if (isAnswered(state.answers, question.id)) {
+        controls += '<button type="button" class="btn btn-secondary" data-nav="1">下一题</button>';
+      }
+    } else {
+      const section = item.section;
+      const mines = section.landmines
+        .map(
+          (landmine) =>
+            `<button type="button" class="mine-option" aria-pressed="false" data-mine="${landmine.id}">` +
+            `<span>${escapeHtml(landmine.text)}</span>${MINE_ICON}</button>`,
+        )
+        .join('');
+      body =
+        `<div class="q" role="group" aria-labelledby="q-label">` +
+        `<p class="q-prompt" id="q-label">${escapeHtml(section.prompt)}</p>` +
+        `<div class="scan-grid" role="group" aria-label="雷点">${mines}</div>` +
+        `<button type="button" class="mine-option" aria-pressed="false" data-mine="${NONE_OPTION.id}">` +
+        `<span>${escapeHtml(section.none.text)}</span>${MINE_ICON}</button></div>`;
+      controls += '<button type="button" class="btn btn-primary" data-generate>生成雷型卡</button>';
+    }
+    root.innerHTML =
+      `<section class="quiz-card" data-index="${index}" aria-labelledby="q-label">` +
+      `<p class="q-kicker">${escapeHtml(item.title)} · 第 ${index + 1} 题</p>${body}` +
+      `<div class="quiz-controls">${controls}</div></section>`;
   }
 
   function sync() {
-    const { answers, unlocked } = state;
+    const { answers } = state;
     let done = 0;
-    order.forEach((id, index) => {
+    items.forEach((item, index) => {
+      const id = item.kind === 'choice' ? item.question.id : SCAN_KEY;
       const answered = isAnswered(answers, id);
       cellList[index].classList.toggle('is-done', answered);
       if (answered) done += 1;
     });
-    count.textContent = `已答 ${done} / ${order.length}`;
+    count.textContent = `已答 ${done} / ${items.length}`;
 
     for (const button of root.querySelectorAll('.option')) {
       button.setAttribute('aria-checked', String(answers[button.dataset.q] === button.dataset.pole));
@@ -147,31 +138,30 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onUnlock 
     for (const button of root.querySelectorAll('.mine-option')) {
       button.setAttribute('aria-pressed', String(scan.includes(button.dataset.mine)));
     }
+  }
 
-    sections.forEach((section, index) => {
-      const locked = index >= unlocked;
-      section.element.classList.toggle('is-locked', locked);
-      section.body.inert = locked;
-      if (locked) {
-        section.count.textContent = '答完上一段展开';
-        return;
-      }
-      if (section.kind === 'scan') {
-        const hits = scan.filter((id) => id !== NONE_OPTION.id).length;
-        section.count.textContent = `命中 ${hits} / ${section.total}`;
-        return;
-      }
-      const answered = section.questions.filter((id) => isAnswered(answers, id)).length;
-      section.count.textContent = `${answered} / ${section.total}`;
-      section.continueButton.disabled = answered !== section.total;
-      section.foot.hidden = unlocked > index + 1;
-    });
+  function go(next) {
+    const target = Math.min(Math.max(next, 0), items.length - 1);
+    if (target === state.current) {
+      return;
+    }
+    state.current = target;
+    onNavigate(target);
+    renderCard();
+    sync();
   }
 
   root.addEventListener('click', (event) => {
     const option = event.target.closest('.option');
     if (option) {
+      const from = state.current;
       onAnswer(option.dataset.q, option.dataset.pole);
+      const token = ++advanceToken;
+      setTimeout(() => {
+        if (advanceToken === token && state.current === from) {
+          go(from + 1);
+        }
+      }, ADVANCE_DELAY);
       return;
     }
     const mine = event.target.closest('.mine-option');
@@ -179,37 +169,43 @@ export function createQuizView({ root, cells, count, onAnswer, onScan, onUnlock 
       onScan(nextScan(state.answers[SCAN_KEY], mine.dataset.mine));
       return;
     }
-    const next = event.target.closest('[data-continue]');
-    if (next && !next.disabled) {
-      onUnlock(Number(next.dataset.continue));
+    const nav = event.target.closest('[data-nav]');
+    if (nav) {
+      advanceToken += 1;
+      go(state.current + Number(nav.dataset.nav));
+      return;
+    }
+    if (event.target.closest('[data-generate]')) {
+      onGenerate();
     }
   });
 
   return {
     render(next) {
       state = next;
-      build();
+      flatten();
+      cells.innerHTML = items.map(() => '<li class="progress-cell"><span></span></li>').join('');
+      cells.setAttribute('aria-hidden', 'true');
+      cellList = [...cells.children];
+      state.current = Math.min(Math.max(state.current, 0), items.length - 1);
+      renderCard();
       sync();
     },
     sync(next) {
       state = next;
       sync();
     },
-    scrollToSection(index) {
-      sections[index].element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    /** 题目 id 到拍平后位置的映射，校验跳回第一道空题时用。 */
+    indexOf(id) {
+      return items.findIndex((item) => (item.kind === 'choice' ? item.question.id : SCAN_KEY) === id);
     },
-    focusQuestion(id, delay = 0) {
-      const block =
-        id === SCAN_KEY ? sections[sections.length - 1].element : root.querySelector(`.q[data-q="${id}"]`);
-      const target = id === SCAN_KEY ? block.querySelector('.mine-option') : block.querySelector('.option');
-      const run = () => {
-        block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    jumpTo(index) {
+      state.current = index;
+      renderCard();
+      sync();
+      const target = root.querySelector('.option, .mine-option');
+      if (target) {
         target.focus({ preventScroll: true });
-      };
-      if (delay > 0) {
-        setTimeout(run, delay);
-      } else {
-        run();
       }
     },
   };

@@ -1,13 +1,15 @@
 /**
  * 背景：页面有首页、答题区、结果区、分享视图四个视图，本文件是唯一入口。
- *       它持有乱序后的题目、答案和已展开的段数，负责视图切换、分享参数路由和会话存储。
- * 设计意图：状态只有一份，存在 sessionStorage 里，刷新页面按同一套乱序恢复进度。
- *           storage 不可用时退到内存态，并在答题区顶部提示刷新会丢答案。
+ *       它持有乱序后的题目、答案和当前题号，负责视图切换、分享参数路由和会话存储。
+ *       答题区是渐进式披露一题一屏（用户 2026-12-20 指示），当前题号进会话存储。
+ * 设计意图：状态只有一份，存在 sessionStorage 里，刷新页面按同一套乱序恢复进度，
+ *           落在退出时的那一题。storage 不可用时退到内存态，并在答题区顶部提示。
  *           结果页和分享卡的代码在答完题或打开分享链接时才加载，首页和答题区不等它。
  * 约束：分享链接参数不合法时一律回退到首页并提示，不进答题区。
  *       结果模块的接口是 renderResult(root, result)、renderShared(root, link)、
  *       openCard(result)、copyLink(result)，后两个在 js/share.js。
  *       导入路径带版本号，改完脚本后无头浏览器不会测到旧文件。
+ *       会话键带版本号：结构变了就换键，旧会话整份作废，不做迁移。
  */
 
 import { createQuiz, firstUnanswered, score, decodeLink, SCAN_KEY } from './engine.js';
@@ -16,10 +18,10 @@ import { TYPES, TYPE_ORDER } from './data/types.js';
 import { stickerSvg } from './stickers.js';
 import { createQuizView } from './quiz.js';
 
-const STORAGE_KEY = 'jpti.session.v1';
-const VERSION = '20261219';
+const STORAGE_KEY = 'jpti.session.v2';
+const VERSION = '20261220';
 const TOTAL = QUESTIONS.length + 1;
-const SECTION_COUNT = 4;
+const LAST_INDEX = TOTAL - 1;
 
 const byId = (id) => document.getElementById(id);
 
@@ -33,7 +35,6 @@ const dom = {
   wall: byId('sticker-wall'),
   start: byId('btn-start'),
   backHome: byId('btn-back-home'),
-  submit: byId('btn-submit'),
   form: byId('quiz-form'),
   cells: byId('progress-cells'),
   count: byId('progress-count'),
@@ -49,7 +50,7 @@ const dom = {
 const state = {
   quiz: null,
   answers: null,
-  unlocked: 1,
+  current: 0,
   persistent: true,
 };
 
@@ -77,19 +78,19 @@ function showNotice() {
 
 /**
  * 背景：存进去的进度可能来自旧版题库，也可能被改坏，直接用会让页面算错分或报错。
- * 设计意图：恢复前逐项核对：题目和选项必须与当前题库逐字一致，答案只认题库里的键。
- *           任何一项对不上就整份丢弃，重新出一套乱序题目。
+ * 设计意图：恢复前逐项核对：题目和选项必须与当前题库逐字一致，答案只认题库里的键，
+ *           当前题号必须是合法下标。任何一项对不上就整份丢弃，重新出一套乱序题目。
  * 约束：只做结构核对，不修正。宁可丢进度，不能带着坏数据进答题区。
  */
 function isUsableSession(saved) {
-  if (!saved || saved.v !== 1 || !saved.quiz || !saved.answers) {
+  if (!saved || saved.v !== 2 || !saved.quiz || !saved.answers) {
     return false;
   }
   const sections = saved.quiz.sections;
-  if (!Array.isArray(sections) || sections.length !== SECTION_COUNT) {
+  if (!Array.isArray(sections) || sections.length !== 4) {
     return false;
   }
-  const scan = sections[SECTION_COUNT - 1];
+  const scan = sections[3];
   if (!scan || scan.kind !== 'scan' || !Array.isArray(scan.landmines) || scan.landmines.length !== LANDMINES.length) {
     return false;
   }
@@ -116,15 +117,14 @@ function isUsableSession(saved) {
   }
   for (const [key, value] of Object.entries(saved.answers)) {
     if (key === SCAN_KEY) {
-      const known = value.every((id) => id === NONE_OPTION.id || LANDMINES.some((landmine) => landmine.id === id));
-      if (!Array.isArray(value) || !known) {
+      if (!Array.isArray(value) || !value.every((id) => id === NONE_OPTION.id || LANDMINES.some((landmine) => landmine.id === id))) {
         return false;
       }
     } else if (!QUESTIONS.some((question) => question.id === key && question.options.some((option) => option.pole === value))) {
       return false;
     }
   }
-  return true;
+  return Number.isInteger(saved.current) && saved.current >= 0 && saved.current <= LAST_INDEX;
 }
 
 function readSession() {
@@ -145,7 +145,7 @@ function writeSession() {
   try {
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ v: 1, quiz: state.quiz, answers: state.answers, unlocked: state.unlocked }),
+      JSON.stringify({ v: 2, quiz: state.quiz, answers: state.answers, current: state.current }),
     );
   } catch (error) {
     console.warn('[jpti] 保存进度失败，本次不保存进度', error);
@@ -157,7 +157,7 @@ function writeSession() {
 function startNewSession() {
   state.quiz = createQuiz();
   state.answers = { [SCAN_KEY]: [] };
-  state.unlocked = 1;
+  state.current = 0;
   writeSession();
 }
 
@@ -166,7 +166,7 @@ function restoreSession() {
   if (saved && isUsableSession(saved)) {
     state.quiz = saved.quiz;
     state.answers = saved.answers;
-    state.unlocked = Number.isInteger(saved.unlocked) ? Math.min(Math.max(saved.unlocked, 1), SECTION_COUNT) : 1;
+    state.current = saved.current;
     return;
   }
   startNewSession();
@@ -241,20 +241,20 @@ async function openShared(link) {
   setView('shared');
 }
 
-function submit() {
+/**
+ * 背景：雷点扫描屏上的生成雷型卡按钮。
+ * 设计意图：全部答完直接出结果；有空题说明进度被外力破坏（存储被清、旧版本残留），
+ *           跳回第一道空题补答。线性自动前进的正常流程到不了这一步，这是防御路径。
+ * 约束：跳回后聚焦该题第一个选项，toast 报剩余数量。
+ */
+function generate() {
   const missing = firstUnanswered(state.quiz, state.answers);
   if (!missing) {
     openResult();
     return;
   }
-  const needed = missing.sectionIndex + 1;
-  const revealed = state.unlocked < needed;
-  if (revealed) {
-    state.unlocked = needed;
-    writeSession();
-    view.sync(state);
-  }
-  view.focusQuestion(missing.id, revealed ? 360 : 0);
+  view.jumpTo(view.indexOf(missing.id));
+  window.scrollTo(0, 0);
   toast(`还有 ${TOTAL - answeredCount()} 题没答`);
 }
 
@@ -293,7 +293,7 @@ function init() {
   }
 
   view = createQuizView({
-    root: byId('quiz-sections'),
+    root: byId('quiz-stage'),
     cells: dom.cells,
     count: dom.count,
     onAnswer(id, pole) {
@@ -306,12 +306,11 @@ function init() {
       writeSession();
       view.sync(state);
     },
-    onUnlock(next) {
-      state.unlocked = Math.max(state.unlocked, next + 1);
+    onNavigate(index) {
+      state.current = index;
       writeSession();
-      view.sync(state);
-      view.scrollToSection(next);
     },
+    onGenerate: generate,
   });
   view.render(state);
 
@@ -326,10 +325,9 @@ function init() {
     refreshHome();
     setView('home');
   });
-  dom.submit.addEventListener('click', submit);
   dom.form.addEventListener('submit', (event) => {
     event.preventDefault();
-    submit();
+    generate();
   });
   dom.retry.addEventListener('click', restart);
   dom.tryIt.addEventListener('click', restart);

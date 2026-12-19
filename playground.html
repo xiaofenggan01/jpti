@@ -56,6 +56,62 @@
   .card-code { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .04em; line-height: 1.2; }
   .card-name { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
   .card-line { margin: 0; font-size: 14.5px; }
+  .demo-wrap { max-width: 460px; }
+  .demo-card {
+    display: grid;
+    gap: 14px;
+    padding: 16px 14px 14px;
+    border: 3px solid var(--ink);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 5px 6px 0 var(--ink);
+    animation: demo-in .28s ease;
+  }
+  @keyframes demo-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+  }
+  .demo-kicker {
+    justify-self: start;
+    padding: 2px 10px;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    background: var(--pink-light);
+    font: 700 14.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .demo-prompt { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.75; }
+  .demo-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px 10px 14px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: #fff;
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.75;
+    text-align: left;
+    cursor: pointer;
+  }
+  .demo-option[aria-checked="true"] { background: var(--pink-light); box-shadow: 3px 4px 0 var(--ink); }
+  .demo-option .demo-mark {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--yellow);
+    opacity: 0;
+    transform: scale(.4);
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  .demo-option[aria-checked="true"] .demo-mark { opacity: 1; transform: scale(1); }
 </style>
 </head>
 <body>
@@ -78,6 +134,10 @@
 <h2>雷型卡示意</h2>
 <p class="note">贴纸放进卡片里的样子，卡片样式以正式样式为准。</p>
 <div class="cards" id="cards"></div>
+
+<h2>题卡与切换动效</h2>
+<p class="note">一次一题的题卡：点选项看选中反馈，320 毫秒后自动切到下一题，整体淡入上移。</p>
+<div class="demo-wrap" id="quiz-demo"></div>
 
 <script type="module">
 import { stickerSvg } from './js/stickers.js';
@@ -106,6 +166,42 @@ for (const code of ['POP', 'SODA', 'FIELD']) {
     `<div><p class="card-code">${type.code}</p><p class="card-name">${type.name}</p><p class="card-line">${type.line}</p></div>`;
   document.getElementById('cards').append(card);
 }
+
+const demo = document.getElementById('quiz-demo');
+const demoQuestions = [
+  { prompt: '示例题一：题干放这里，字号 17px，行高 1.75。', options: ['选项甲，选中后短暂停顿自动前进。', '选项乙，效果一样。'] },
+  { prompt: '示例题二：换题时整卡淡入上移，进度格在真实页面吸顶。', options: ['继续点着玩。', '随便选一个。'] },
+];
+let demoIndex = 0;
+let demoPicked = -1;
+
+function drawDemo() {
+  const question = demoQuestions[demoIndex];
+  demo.innerHTML =
+    `<div class="demo-card"><p class="demo-kicker">示例 · 第 ${demoIndex + 1} 题</p>` +
+    `<p class="demo-prompt">${question.prompt}</p>` +
+    question.options
+      .map(
+        (text, i) =>
+          `<button type="button" class="demo-option" aria-checked="${i === demoPicked ? 'true' : 'false'}">` +
+          `<span>${text}</span><span class="demo-mark"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span></button>`,
+      )
+      .join('') +
+    `</div>`;
+}
+
+demo.addEventListener('click', (event) => {
+  const option = event.target.closest('.demo-option');
+  if (!option) return;
+  demoPicked = [...demo.children[0].querySelectorAll('.demo-option')].indexOf(option);
+  drawDemo();
+  setTimeout(() => {
+    demoIndex = (demoIndex + 1) % demoQuestions.length;
+    demoPicked = -1;
+    drawDemo();
+  }, 320);
+});
+drawDemo();
 </script>
 </body>
 </html>

@@ -23,7 +23,7 @@ import { DIMENSIONS, LANDMINES } from '../js/data/questions.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'docs/screenshots');
-const SESSION_KEY = 'jpti.session.v1';
+const SESSION_KEY = 'jpti.session.v2';
 
 const VIEWPORTS = [
   { name: '375', width: 375, height: 812, dpr: 2 },
@@ -54,7 +54,7 @@ const BODY_SELECTORS = [
 ];
 
 /** 布局容器，右边缘不能超出视口。 */
-const CONTAINER_SELECTORS = '#app, .view, .progress, .quiz-section, .type-card, .block, .quiz-actions, .result-actions, .site-foot';
+const CONTAINER_SELECTORS = '#app, .view, .progress, .quiz-card, .type-card, .block, .quiz-actions, .result-actions, .site-foot';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -117,43 +117,40 @@ async function tapSelector(page, selector) {
   return handle;
 }
 
-async function answerSection(page, index, pick) {
-  const blocks = await page.$$(`.quiz-section[data-index="${index}"] .q`);
-  for (let i = 0; i < blocks.length; i += 1) {
-    const options = await blocks[i].$$('.option');
-    await tap(options[pick(i)]);
-  }
-}
-
-async function unlockNext(page, index) {
-  await tapSelector(page, `[data-continue="${index + 1}"]`);
+/** 等待题卡切到指定下标（自动前进或导航完成）。 */
+async function waitForCard(page, index) {
   await page.waitForFunction(
-    (next) => !document.querySelector(`.quiz-section[data-index="${next}"]`).classList.contains('is-locked'),
+    (n) => document.querySelector('.quiz-card')?.dataset.index === String(n),
     { timeout: 3000 },
-    index + 1,
+    index,
   );
-  await sleep(400);
 }
 
-async function answerScan(page, pick) {
-  if (pick === 'none') {
-    await tapSelector(page, '.mine-option[data-mine="none"]');
-    return;
-  }
-  const mines = await page.$$('.scan-grid .mine-option');
-  const list = pick === 'all' ? mines.map((_, index) => index) : pick;
-  for (const index of list) {
-    await tap(mines[index]);
-  }
+/** 答当前题：点指定位置的选项，等自动前进到下一题。 */
+async function answerCurrent(page, pick, from) {
+  const options = await page.$$('.quiz-card .option');
+  assert.ok(options.length === 2, `第 ${from + 1} 题的选项数量不是 2`);
+  await tap(options[pick]);
+  await waitForCard(page, from + 1);
 }
 
+/** 答完 20 道二选一并完成雷点扫描，落到结果区。从当前题接着跑，刷新续答场景也能用。 */
 async function finishQuiz(page, scanPick) {
-  for (const index of [0, 1, 2]) {
-    await answerSection(page, index, (i) => (i + index) % 2);
-    await unlockNext(page, index);
+  let index = await page.$eval('.quiz-card', (element) => Number(element.dataset.index));
+  while (index < 20) {
+    await answerCurrent(page, (index * 5 + 1) % 2, index);
+    index += 1;
   }
-  await answerScan(page, scanPick);
-  await tapSelector(page, '#btn-submit');
+  if (scanPick === 'none') {
+    await tapSelector(page, '.mine-option[data-mine="none"]');
+  } else {
+    const mines = await page.$$('.scan-grid .mine-option');
+    const list = scanPick === 'all' ? mines.map((_, position) => position) : scanPick;
+    for (const position of list) {
+      await tap(mines[position]);
+    }
+  }
+  await tapSelector(page, '[data-generate]');
   await page.waitForSelector('#view-result:not([hidden])', { timeout: 5000 });
   await sleep(200);
 }
@@ -467,23 +464,41 @@ try {
     assert.equal(home.primaryBorder, 'rgb(27, 20, 32)');
 
     await tapSelector(page, '#btn-start');
-    const first = await page.$('.quiz-section[data-index="0"] .q .option');
-    await tap(first);
-    await sleep(400);
+    const options0 = await page.$$('.quiz-card .option');
+    await tap(options0[0]);
+    // 选中反馈：等选项背景与对勾底两段过渡都走完（150ms），在自动前进（320ms）前一次取齐色值
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('.option[aria-checked="true"]');
+        if (!el) return false;
+        const style = getComputedStyle(el);
+        return (
+          style.backgroundColor === 'rgb(250, 211, 226)' &&
+          getComputedStyle(el.querySelector('.option-mark')).backgroundColor === 'rgb(27, 20, 32)'
+        );
+      },
+      { timeout: 3000 },
+    );
     const quiz = await page.evaluate(() => ({
+      index: document.querySelector('.quiz-card').dataset.index,
       picked: getComputedStyle(document.querySelector('.option[aria-checked="true"]')).backgroundColor,
       idle: getComputedStyle(document.querySelector('.option[aria-checked="false"]')).backgroundColor,
       mark: getComputedStyle(document.querySelector('.option[aria-checked="true"] .option-mark')).backgroundColor,
-      done: getComputedStyle(document.querySelector('.progress-cell.is-done > span')).backgroundColor,
-      idleCell: getComputedStyle(document.querySelector('.progress-cell:not(.is-done) > span')).backgroundColor,
-      lockedHead: getComputedStyle(document.querySelector('.quiz-section.is-locked .section-head')).backgroundColor,
+      kicker: getComputedStyle(document.querySelector('.q-kicker')).backgroundColor,
     }));
+    assert.equal(quiz.index, '0', '取色时题卡已自动前进，采样窗口失效');
     assert.equal(quiz.picked, 'rgb(250, 211, 226)');
     assert.equal(quiz.idle, 'rgb(255, 255, 255)');
     assert.equal(quiz.mark, 'rgb(27, 20, 32)');
-    assert.equal(quiz.done, 'rgb(243, 167, 195)');
-    assert.equal(quiz.idleCell, 'rgb(255, 247, 250)');
-    assert.equal(quiz.lockedHead, 'rgb(250, 211, 226)');
+    assert.equal(quiz.kicker, 'rgb(250, 211, 226)');
+    // 进度格的过渡长 300ms，等自动前进后再取，必然稳定
+    await waitForCard(page, 1);
+    const cells = await page.evaluate(() => ({
+      done: getComputedStyle(document.querySelector('.progress-cell.is-done > span')).backgroundColor,
+      idleCell: getComputedStyle(document.querySelector('.progress-cell:not(.is-done) > span')).backgroundColor,
+    }));
+    assert.equal(cells.done, 'rgb(243, 167, 195)');
+    assert.equal(cells.idleCell, 'rgb(255, 247, 250)');
 
     await finishQuiz(page, [0, 1]);
     const result = await page.evaluate(() => ({
@@ -507,118 +522,135 @@ try {
     await page.goto(`${base}/`, { waitUntil: 'networkidle0' });
     await tapSelector(page, '#btn-start');
     const initial = await page.evaluate(() => ({
+      cards: document.querySelectorAll('.quiz-card').length,
       cells: document.querySelectorAll('.progress-cell').length,
       count: document.getElementById('progress-count').textContent,
-      open: document.querySelectorAll('.quiz-section:not(.is-locked)').length,
-      disabled: document.querySelector('[data-continue="1"]').disabled,
+      index: document.querySelector('.quiz-card').dataset.index,
+      back: !!document.querySelector('[data-nav="-1"]'),
+      next: !!document.querySelector('[data-nav="1"]'),
+      generate: !!document.querySelector('[data-generate]'),
     }));
-    assert.deepEqual(initial, { cells: 21, count: '已答 0 / 21', open: 1, disabled: true });
+    assert.deepEqual(initial, {
+      cards: 1,
+      cells: 21,
+      count: '已答 0 / 21',
+      index: '0',
+      back: false,
+      next: false,
+      generate: false,
+    });
+    assert.match(await page.$eval('.q-kicker', (element) => element.textContent), /第 1 题/);
 
-    const blocks = await page.$$('.quiz-section[data-index="0"] .q');
-    for (let i = 0; i < 3; i += 1) {
-      const options = await blocks[i].$$('.option');
-      await tap(options[i % 2]);
-    }
-    await sleep(400);
-    const after3 = await page.evaluate(() => ({
+    // 选中后自动前进
+    const firstOptions = await page.$$('.quiz-card .option');
+    await tap(firstOptions[0]);
+    await waitForCard(page, 1);
+    const after1 = await page.evaluate(() => ({
       count: document.getElementById('progress-count').textContent,
       done: document.querySelectorAll('.progress-cell.is-done').length,
-      section: document.querySelector('.quiz-section[data-index="0"] .section-count').textContent,
-      disabled: document.querySelector('[data-continue="1"]').disabled,
+      back: !!document.querySelector('[data-nav="-1"]'),
+      next: !!document.querySelector('[data-nav="1"]'),
+      kicker: document.querySelector('.q-kicker').textContent,
     }));
-    assert.deepEqual(after3, { count: '已答 3 / 21', done: 3, section: '3 / 7', disabled: true });
+    assert.deepEqual(after1, { count: '已答 1 / 21', done: 1, back: true, next: false, kicker: after1.kicker });
+    assert.match(after1.kicker, /第 2 题/);
 
-    await tapSelector(page, '#btn-submit');
-    const firstEmpty = await page.evaluate(() => document.querySelector('.q:not(:has(.option[aria-checked="true"]))').dataset.q);
-    // 滚动是平滑的，等空题完整落进视口再断言
-    await page.waitForFunction(
-      (id) => {
-        const block = document.querySelector(`.q[data-q="${id}"]`);
-        if (document.activeElement?.closest('.q') !== block) {
-          return false;
-        }
-        const rect = block.getBoundingClientRect();
-        return rect.top >= 0 && rect.bottom <= window.innerHeight;
-      },
-      { timeout: 5000 },
-      firstEmpty,
-    );
-    const focus = await page.evaluate(() => {
-      const block = document.activeElement.closest('.q').getBoundingClientRect();
-      return {
-        toast: document.getElementById('toast').textContent,
-        top: block.top,
-        bottom: block.bottom,
-        height: window.innerHeight,
-      };
-    });
-    assert.equal(focus.toast, '还有 18 题没答');
-    assert.ok(focus.top >= 0 && focus.bottom <= focus.height, `空题没有完整落在视口里：${Math.round(focus.top)} 到 ${Math.round(focus.bottom)}`);
-
-    await answerSection(page, 0, () => 0);
-    await unlockNext(page, 0);
-    const second = await page.evaluate(() => ({
-      open: document.querySelectorAll('.quiz-section:not(.is-locked)').length,
-      footHidden: document.querySelector('.quiz-section[data-index="0"] .section-foot').hidden,
+    // 上一题返回：已选状态还在，出现下一题按钮
+    await tapSelector(page, '[data-nav="-1"]');
+    await waitForCard(page, 0);
+    const back = await page.evaluate(() => ({
+      checked: document.querySelectorAll('.option[aria-checked="true"]').length,
+      next: !!document.querySelector('[data-nav="1"]'),
+      prompt: document.querySelector('.q-prompt').textContent,
     }));
-    assert.deepEqual(second, { open: 2, footHidden: true });
+    assert.equal(back.checked, 1, '返回后已选状态丢了');
+    assert.equal(back.next, true);
+    const promptFirst = back.prompt;
 
-    // 空题在还没展开的段里：答完第一段但不点继续，直接点生成，应先展开第二段再滚过去聚焦
-    const reveal = await openPage(browser, VIEWPORTS[3]);
-    await reveal.page.goto(`${base}/`, { waitUntil: 'networkidle0' });
-    await tapSelector(reveal.page, '#btn-start');
-    await answerSection(reveal.page, 0, () => 0);
-    const before = await reveal.page.evaluate(() => ({
-      open: document.querySelectorAll('.quiz-section:not(.is-locked)').length,
-      disabled: document.querySelector('[data-continue="1"]').disabled,
-    }));
-    assert.deepEqual(before, { open: 1, disabled: false });
-    await tapSelector(reveal.page, '#btn-submit');
-    await reveal.page.waitForFunction(
-      () => {
-        const block = document.querySelector('.quiz-section[data-index="1"] .q');
-        if (document.querySelectorAll('.quiz-section:not(.is-locked)').length !== 2) {
-          return false;
-        }
-        if (document.activeElement?.closest('.q') !== block) {
-          return false;
-        }
-        const rect = block.getBoundingClientRect();
-        return rect.top >= 0 && rect.bottom <= window.innerHeight;
-      },
-      { timeout: 5000 },
-    );
-    const revealed = await reveal.page.evaluate(() => ({
-      toast: document.getElementById('toast').textContent,
+    // 下一题跳过不改答案
+    await tapSelector(page, '[data-nav="1"]');
+    await waitForCard(page, 1);
+    assert.equal(await page.$eval('#progress-count', (element) => element.textContent), '已答 1 / 21');
+
+    // 回到第一题改选另一项，同样自动前进，计数不变
+    await tapSelector(page, '[data-nav="-1"]');
+    await waitForCard(page, 0);
+    assert.equal(await page.$eval('.q-prompt', (element) => element.textContent), promptFirst);
+    const switched = await page.$$('.quiz-card .option');
+    await tap(switched[1]);
+    await waitForCard(page, 1);
+    assert.equal(await page.$eval('#progress-count', (element) => element.textContent), '已答 1 / 21');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.progress-cell.is-done').length), 1);
+
+    // 连续推进到雷点扫描，检查互斥与生成按钮
+    for (let index = 1; index < 20; index += 1) {
+      await answerCurrent(page, (index * 3 + 1) % 2, index);
+    }
+    const scanCard = await page.evaluate(() => ({
+      index: document.querySelector('.quiz-card').dataset.index,
+      mines: document.querySelectorAll('.scan-grid .mine-option').length,
+      generate: !!document.querySelector('[data-generate]'),
       count: document.getElementById('progress-count').textContent,
-      footHidden: document.querySelector('.quiz-section[data-index="0"] .section-foot').hidden,
     }));
-    assert.deepEqual(revealed, { toast: '还有 14 题没答', count: '已答 7 / 21', footHidden: true });
-    await reveal.page.close();
+    assert.equal(scanCard.index, '20');
+    assert.equal(scanCard.mines, 12);
+    assert.equal(scanCard.generate, true);
+    assert.equal(scanCard.count, '已答 20 / 21');
+    const mines = await page.$$('.scan-grid .mine-option');
+    for (const position of [0, 3, 7, 11]) await tap(mines[position]);
+    await sleep(150);
+    assert.equal(
+      await page.$eval('.quiz-card', (element) => element.querySelectorAll('.mine-option[aria-pressed="true"]').length),
+      4,
+    );
+    const none = await page.$('.mine-option[data-mine="none"]');
+    await tap(none);
+    await sleep(150);
+    const scanState = await page.evaluate(() => ({
+      pressed: [...document.querySelectorAll('.mine-option[aria-pressed="true"]')].map((button) => button.dataset.mine),
+      count: document.getElementById('progress-count').textContent,
+    }));
+    assert.deepEqual(scanState, { pressed: ['none'], count: '已答 21 / 21' });
+    // 勾任意雷点会替换以上都不雷
+    const extra = mines[5];
+    const extraId = await page.evaluate((element) => element.dataset.mine, extra);
+    await tap(extra);
+    await sleep(150);
+    assert.deepEqual(
+      await page.evaluate(() => [...document.querySelectorAll('.mine-option[aria-pressed="true"]')].map((button) => button.dataset.mine)),
+      [extraId],
+    );
     await page.close();
-    return `聚焦 ${firstEmpty}；不点继续直接生成时自动展开第二段并聚焦`;
+    return '一次一题、自动前进、上一题返回、改选重进、扫描互斥全部符合';
   });
 
-  await check('刷新：答案、乱序顺序和已展开的段数都保留；答完刷新后首页按钮变查看雷型卡', async () => {
+  await check('刷新：答案、乱序顺序和当前题号都保留；答完刷新后首页按钮变查看雷型卡', async () => {
     const { page } = await openPage(browser, VIEWPORTS[3]);
     await page.goto(`${base}/`, { waitUntil: 'networkidle0' });
     await tapSelector(page, '#btn-start');
-    const blocks = await page.$$('.quiz-section[data-index="0"] .q');
-    for (let i = 0; i < 5; i += 1) {
-      const options = await blocks[i].$$('.option');
-      await tap(options[i % 2]);
+    for (let index = 0; index < 5; index += 1) {
+      await answerCurrent(page, index % 2, index);
     }
-    const orderBefore = await page.evaluate(() => [...document.querySelectorAll('.q')].map((block) => block.dataset.q).join(','));
+    const orderBefore = await page.evaluate(() => {
+      const session = JSON.parse(sessionStorage.getItem('jpti.session.v2'));
+      return session.quiz.sections.flatMap((section) => section.questions?.map((question) => question.id) ?? []).join(',');
+    });
     await page.reload({ waitUntil: 'networkidle0' });
-    const after = await page.evaluate(() => ({
-      view: ['home', 'quiz', 'result', 'shared'].filter((name) => !document.getElementById(`view-${name}`).hidden),
-      count: document.getElementById('progress-count').textContent,
-      checked: document.querySelectorAll('.option[aria-checked="true"]').length,
-      order: [...document.querySelectorAll('.q')].map((block) => block.dataset.q).join(','),
-    }));
+    const after = await page.evaluate(() => {
+      const session = JSON.parse(sessionStorage.getItem('jpti.session.v2'));
+      return {
+        view: ['home', 'quiz', 'result', 'shared'].filter((name) => !document.getElementById(`view-${name}`).hidden),
+        count: document.getElementById('progress-count').textContent,
+        checked: document.querySelectorAll('.option[aria-checked="true"]').length,
+        index: document.querySelector('.quiz-card').dataset.index,
+        order: session.quiz.sections.flatMap((section) => section.questions?.map((question) => question.id) ?? []).join(','),
+      };
+    });
     assert.deepEqual(after.view, ['quiz']);
     assert.equal(after.count, '已答 5 / 21');
-    assert.equal(after.checked, 5);
+    // 停在的是第 6 题（还没答），所以当前卡上没有已选项；答案保留由计数证明
+    assert.equal(after.checked, 0, '刷新后落在第 6 题，它还没被回答');
+    assert.equal(after.index, '5', '刷新后没有落在退出时的那一题');
     assert.equal(after.order, orderBefore, '刷新后题目顺序变了');
 
     await finishQuiz(page, [2, 5]);
@@ -636,18 +668,21 @@ try {
 
     await tapSelector(page, '#btn-retry');
     await sleep(200);
-    const retry = await page.evaluate(() => ({
-      view: ['home', 'quiz', 'result', 'shared'].filter((name) => !document.getElementById(`view-${name}`).hidden),
-      count: document.getElementById('progress-count').textContent,
-      open: document.querySelectorAll('.quiz-section:not(.is-locked)').length,
-      order: [...document.querySelectorAll('.q')].map((block) => block.dataset.q).join(','),
-    }));
+    const retry = await page.evaluate(() => {
+      const session = JSON.parse(sessionStorage.getItem('jpti.session.v2'));
+      return {
+        view: ['home', 'quiz', 'result', 'shared'].filter((name) => !document.getElementById(`view-${name}`).hidden),
+        count: document.getElementById('progress-count').textContent,
+        index: document.querySelector('.quiz-card').dataset.index,
+        order: session.quiz.sections.flatMap((section) => section.questions?.map((question) => question.id) ?? []).join(','),
+      };
+    });
     assert.deepEqual(retry.view, ['quiz']);
     assert.equal(retry.count, '已答 0 / 21');
-    assert.equal(retry.open, 1);
+    assert.equal(retry.index, '0');
     assert.notEqual(retry.order, orderBefore, '再测一次没有重新乱序');
     await page.close();
-    return `答 5 题刷新后顺序一致，答完刷新后雷型仍是 ${code}`;
+    return `答 5 题刷新后顺序一致且落在第 6 题，答完刷新后雷型仍是 ${code}`;
   });
 
   await check('storage 不可用：出现提示，仍能答完出结果', async () => {
