@@ -399,9 +399,9 @@ try {
     const { page } = await openPage(browser, VIEWPORTS[3]);
     await page.goto(`${base}/`, { waitUntil: 'networkidle0' });
     const meta = await page.evaluate(async () => {
-      // og:image 必须是绝对地址，社交平台的爬虫不带来源上下文
+      // 源码里的 og:image 是相对路径，部署时由 build-dist.mjs 按域名改写
       const cover = document.querySelector('meta[property="og:image"]').content;
-      const ogUrl = document.querySelector('meta[property="og:url"]').content;
+      const ogUrl = document.querySelector('meta[property="og:url"]')?.content ?? null;
       const response = await fetch('assets/og-cover.png');
       return {
         cover,
@@ -411,13 +411,14 @@ try {
         preload: document.querySelector('link[rel="preload"][as="font"]')?.getAttribute('href'),
       };
     });
-    assert.match(meta.cover, /^https:\/\/[^/]+\/assets\/og-cover\.png$/, `og:image 不是绝对地址：${meta.cover}`);
-    assert.match(meta.ogUrl, /^https:\/\/[^/]+\/$/, `og:url 不是绝对地址：${meta.ogUrl}`);
+    assert.equal(meta.cover, 'assets/og-cover.png', `og:image 应为相对路径，实际 ${meta.cover}`);
+    assert.equal(meta.ogUrl, null, '源码里不应有 og:url，绝对地址由部署时注入');
+    assert.ok(!meta.cover.includes('workers.dev'), 'og 里不应出现部署域名');
     assert.equal(meta.status, 200);
     assert.equal(meta.type, 'image/png');
     assert.equal(meta.preload, 'assets/fonts/zcool-qingke-huangyou-subset.woff2');
     await page.close();
-    return `og 绝对地址 ${meta.cover.split('/').slice(2).join('/')}`;
+    return 'og 为相对路径，域名由部署注入';
   });
 
   await check('首页：18 张贴纸，标题字体已加载，零 emoji，图标全是内联 SVG', async () => {

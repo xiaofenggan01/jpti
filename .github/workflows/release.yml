@@ -29,6 +29,9 @@ jobs:
 
       - name: 拼装发布目录
         run: node tools/build-dist.mjs
+        env:
+          # 仓库变量里配置站点地址后，og 标签会改写为绝对地址；不配置则保持相对路径
+          JPTI_SITE_URL: ${{ vars.JPTI_SITE_URL }}
 
       - name: 部署 Workers Static Assets
         uses: cloudflare/wrangler-action@v4

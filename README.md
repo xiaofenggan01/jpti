@@ -49,6 +49,12 @@ node tools/make-og.mjs       # 封面图变了要重跑
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
 
+可选：配置仓库变量 `JPTI_SITE_URL`（例如 `https://jpti.example.com`），拼装时会把 og:image 与 og:url 改写成该域名的绝对地址，社交平台分享时才能抓到封面图。不配置则保持相对路径。本机部署同理：
+
+```bash
+JPTI_SITE_URL=https://jpti.example.com node tools/build-dist.mjs && wrangler deploy
+```
+
 回退：重新发布上一个 tag，约 2 分钟。
 
 ## 许可
