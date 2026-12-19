@@ -2,6 +2,18 @@
 
 时间倒序。每次改动完成后立即更新，不积压补写。
 
+## 2026-12-20 01:08
+
+### [FEAT] 正式域名 jpti.cyber-ukiyoe.com 上线
+
+| 字段 | 内容 |
+|---|---|
+| **问题/需求** | 用户确认子域名，要求挂到站点上 |
+| **根因/方案** | wrangler.jsonc 声明 custom domain，部署时自动建 DNS 并绑定；workers_dev 显式开启避免 workers.dev 地址被默认关闭；og 地址部署时注入正式域名 |
+| **改动范围** | wrangler.jsonc、README.md、PRD.md、docs/FEATURES.md |
+| **影响面** | 新域名直连可用，安全头随响应下发。发现 cyber-ukiyoe.com zone 开了 Cloudflare 网页分析自动注入，注入的统计脚本被站点的 CSP 拦截，站点功能不受影响，统计暂不记录，待用户决定放行或关闭注入 |
+| **状态** | ✅ 已完成 |
+
 ## 2026-12-19 23:42
 
 ### [REFACTOR] 发版前审查修复与首次发布

@@ -266,12 +266,13 @@ classDiagram
 
 - 沿用 shuangchan-live2d 的做法：发 Release 触发 GitHub Action，用 wrangler-action 发布到 Cloudflare Workers Static Assets，静态目录为 dist/。
 - 发布目录由 tools/build-dist.mjs 拼装：index.html、_headers 加 css、js、assets 三个目录，测试、工具和文档不进 dist/。清单里列的路径缺一个就报错退出。
-- 首次发布按用户指示用本机 wrangler 完成，线上地址 jpti.yecan88325.workers.dev。CI 部署待仓库配置 Secrets。
+- 首次发布按用户指示用本机 wrangler 完成。正式域名 jpti.cyber-ukiyoe.com 已按用户指示挂上，wrangler.jsonc 里声明 custom domain，部署时自动建 DNS；workers.dev 地址保留并存。og 地址部署时用 JPTI_SITE_URL 注入，当前指向正式域名。
+- CI 部署待仓库配置 Secrets；配置后建议同时配仓库变量 JPTI_SITE_URL=https://jpti.cyber-ukiyoe.com。
 - 回退方案：重新发布上一个 tag，约 2 分钟。
 
 ## 十六、待确认事项
 
 1. 仓库名 jpti，默认公开，MIT 许可。方案已批准，按此执行。
-2. 子域名建议 jpti.cyber-ukiyoe.com，和 achu 同一个域。步骤 10 之前确认。
+2. 子域名 jpti.cyber-ukiyoe.com。已确认并上线（2026-12-20），og 指向该域名，workers.dev 地址保留并存。
 3. 仓库 Secrets 里要有 CLOUDFLARE_API_TOKEN 和 CLOUDFLARE_ACCOUNT_ID。步骤 10 之前由用户配置。
 4. 生图渠道这版用不上。图标、贴纸、纹理、分享卡全是代码画。

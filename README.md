@@ -2,6 +2,8 @@
 
 21 道题，测出你是 16 种雷里的哪一种。纯静态站，原生 HTML、CSS、JS 加 ES Modules，零运行时依赖。
 
+在线试玩：<https://jpti.cyber-ukiyoe.com>
+
 ## 本地运行
 
 ```bash

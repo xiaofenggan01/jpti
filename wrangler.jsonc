@@ -4,5 +4,12 @@
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash"
-  }
+  },
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "jpti.cyber-ukiyoe.com",
+      "custom_domain": true
+    }
+  ]
 }
