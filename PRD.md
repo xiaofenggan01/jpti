@@ -228,7 +228,7 @@ classDiagram
 | `tests/*.test.mjs` | 引擎测试、内容校验 |
 | `test/serve.mjs` | 只绑 127.0.0.1 的静态服务，端口从 8000 到 9000 随机取，只供测试 |
 | `test/render-check.mjs` | 无头浏览器走查与宽窄截图 |
-| `tools/subset-font.mjs`、`tools/make-og.mjs` | 字体子集生成、分享封面图生成 |
+| `tools/subset-font.mjs`、`tools/make-og.mjs`、`tools/build-dist.mjs` | 字体子集生成、分享封面图生成、发布目录拼装 |
 | `wrangler.jsonc`、`.github/workflows/release.yml` | Cloudflare Workers Static Assets 发布 |
 
 ## 十三、施工顺序
@@ -265,6 +265,7 @@ classDiagram
 ## 十五、部署
 
 - 沿用 shuangchan-live2d 的做法：发 Release 触发 GitHub Action，用 wrangler-action 发布到 Cloudflare Workers Static Assets，静态目录为 dist/。
+- 发布目录由 tools/build-dist.mjs 拼装：index.html 加 css、js、assets 三个目录，测试、工具和文档不进 dist/。清单里列的路径缺一个就报错退出。
 - 回退方案：重新发布上一个 tag，约 2 分钟。
 
 ## 十六、待确认事项

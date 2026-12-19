@@ -119,8 +119,9 @@
   - [2026-12-19] 完成上线：npm run check 跑 11 项断言，全过才返回 0。雷型卡的文字出框靠数像素判断，不靠肉眼。
 
 ### Cloudflare Workers 发布
-- **状态**：🟡 规划中
+- **状态**：🔵 开发中
 - **添加**：2026-12-19 16:01
 - **简述**：发 Release 触发 GitHub Action，用 wrangler-action 发布到 Cloudflare Workers Static Assets。
 - **历史沿革**：
   - [2026-12-19] 初始需求：按用户规则，网页成果先存 GitHub 再发版，最后给在线网址。
+  - [2026-12-19] 配置就绪：wrangler.jsonc、发布工作流和 dist 拼装脚本已入库。仓库还缺 CLOUDFLARE_API_TOKEN 和 CLOUDFLARE_ACCOUNT_ID 两个 Secrets，没配之前发 Release 会在部署这一步失败。

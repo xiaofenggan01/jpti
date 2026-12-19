@@ -2,6 +2,18 @@
 
 时间倒序。每次改动完成后立即更新，不积压补写。
 
+## 2026-12-19 21:24
+
+### [FEAT] 发布配置与 README
+
+| 字段 | 内容 |
+|---|---|
+| **问题/需求** | 要能按项目方式发版：发 Release 触发部署到 Cloudflare Workers Static Assets |
+| **根因/方案** | 写 wrangler.jsonc 指向 dist/；写 tools/build-dist.mjs 拼装发布目录，清单里的路径缺一个就报错；写 .github/workflows/release.yml，Release 发布或手动触发时跑单元测试、拼装、部署；写 README.md |
+| **改动范围** | wrangler.jsonc、tools/build-dist.mjs、.github/workflows/release.yml、README.md、PRD.md |
+| **影响面** | 新增文件，不影响站点运行。tools/build-dist.mjs 是方案文件清单之外补的，dist/ 需要有人拼装 |
+| **状态** | ⏳ 进行中，仓库还缺两个 Cloudflare Secrets，部署未验证 |
+
 ## 2026-12-19 21:08
 
 ### [FEAT] 本地静态服务与无头浏览器走查
