@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JPTI 组件演示</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --ink: #1B1420;
+    --pink: #F3A7C3;
+    --pink-light: #FAD3E2;
+    --cream: #FFF7FA;
+    --yellow: #FFD23F;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 64px;
+    background: var(--cream);
+    color: var(--ink);
+    font: 15px/1.75 "PingFang SC", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  }
+  h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.3; }
+  h2 { margin: 36px 0 4px; font-size: 18px; line-height: 1.4; }
+  .note { margin: 0 0 12px; color: #6B5F6E; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+  .cell {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 12px 8px 10px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: var(--pink-light);
+    box-shadow: 4px 5px 0 var(--ink);
+  }
+  .cell span { font-size: 13px; }
+  .dark { padding: 12px; border-radius: 18px; background: var(--ink); }
+  .dark .cell { border-color: #000; background: #2A2030; box-shadow: 4px 5px 0 #000; color: var(--cream); }
+  .small { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+  .small .cell { padding: 8px 4px; box-shadow: 3px 4px 0 var(--ink); }
+  .small .cell span { font-size: 12px; white-space: nowrap; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 12px;
+    align-items: center;
+    padding: 14px;
+    border: 3px solid var(--ink);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 5px 6px 0 var(--ink);
+  }
+  .card-code { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .04em; line-height: 1.2; }
+  .card-name { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+  .card-line { margin: 0; font-size: 14.5px; }
+</style>
+</head>
+<body>
+
+<h1>JPTI 组件演示</h1>
+<p class="note">这个页面汇总所有组件和动效的演示，只增不删。</p>
+
+<h2>贴纸墙</h2>
+<p class="note">18 张贴纸，160 像素，浅粉底，看白边和投影。</p>
+<div class="grid" id="wall"></div>
+
+<h2>深色底检查</h2>
+<p class="note">同一批贴纸放在近黑底上，检查白边和投影有没有漏底。</p>
+<div class="grid dark" id="wall-dark"></div>
+
+<h2>小尺寸</h2>
+<p class="note">56 像素，检查缩小以后轮廓还认不认得出。</p>
+<div class="grid small" id="wall-small"></div>
+
+<h2>雷型卡示意</h2>
+<p class="note">贴纸放进卡片里的样子，卡片样式以正式样式为准。</p>
+<div class="cards" id="cards"></div>
+
+<script type="module">
+import { stickerSvg } from './js/stickers.js';
+import { TYPES, TYPE_ORDER } from './js/data/types.js';
+
+function cell(code, size) {
+  const type = TYPES[code];
+  const item = document.createElement('div');
+  item.className = 'cell';
+  item.innerHTML = `${stickerSvg(type.sticker, { size })}<span>${type.code} ${type.name}</span>`;
+  return item;
+}
+
+for (const code of TYPE_ORDER) {
+  document.getElementById('wall').append(cell(code, 160));
+  document.getElementById('wall-dark').append(cell(code, 160));
+  document.getElementById('wall-small').append(cell(code, 56));
+}
+
+for (const code of ['POP', 'SODA', 'FIELD']) {
+  const type = TYPES[code];
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML =
+    `${stickerSvg(type.sticker, { size: 96 })}` +
+    `<div><p class="card-code">${type.code}</p><p class="card-name">${type.name}</p><p class="card-line">${type.line}</p></div>`;
+  document.getElementById('cards').append(card);
+}
+</script>
+</body>
+</html>
