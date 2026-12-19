@@ -2,6 +2,18 @@
 
 时间倒序。每次改动完成后立即更新，不积压补写。
 
+## 2026-12-19 20:38
+
+### [FEAT] 标题字体子集与分享封面图
+
+| 字段 | 内容 |
+|---|---|
+| **问题/需求** | 标题和代号要用站酷庆科黄油体，整包 7.9 MB 不能进站点；分享链接要有封面图 |
+| **根因/方案** | 写 tools/subset-font.mjs 只打包标题用到的 133 个字符，产物 17.3 KB，随包放 OFL.txt；写 tools/make-og.mjs 用同一套贴纸和字体画 1200 乘 630 的封面。css/jpti.css 加 @font-face，index.html 加 og meta 和字体预加载 |
+| **改动范围** | tools/subset-font.mjs、tools/make-og.mjs、assets/fonts/、assets/og-cover.png、css/jpti.css、index.html、tests/content.test.mjs、docs/screenshots/step8-*.png |
+| **影响面** | 标题字体从粗体回退换成站酷庆科黄油体。字体子集那条测试从跳过变成生效。tools/ 下的脚本只在重新生成时用到，站点运行不依赖 |
+| **状态** | ✅ 已完成 |
+
 ## 2026-12-19 19:42
 
 ### [FEAT] 结果页、分享视图与雷型卡

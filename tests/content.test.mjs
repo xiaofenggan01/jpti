@@ -21,6 +21,7 @@ import {
 } from '../js/data/questions.js';
 import { TYPES, TYPE_ORDER, ANALYSIS_LABELS } from '../js/data/types.js';
 import { TYPE_CODES, HIDDEN_CODES, MAX_HITS } from '../js/engine.js';
+import { collectDisplayChars, parseChars } from '../tools/subset-font.mjs';
 
 /** 已批方案里的一句话，逐字比对用。 */
 const APPROVED_LINES = {
@@ -245,19 +246,9 @@ test('字体子集覆盖：标题字符串的每个字符都在子集字符表�
     t.skip('字体子集尚未生成，步骤 8 完成后本条自动生效');
     return;
   }
-  const covered = new Set(readFileSync(file, 'utf8').replace(/\s/g, ''));
-  const titles = [
-    'JPTI',
-    '地雷系检测',
-    ...TYPE_ORDER,
-    ...TYPE_ORDER.map((code) => TYPES[code].name),
-    ...SECTION_TITLES,
-    ...Object.values(ANALYSIS_LABELS),
-    ...DIMENSIONS.flatMap((dimension) => [dimension.name, ...dimension.poles.map((pole) => pole.label)]),
-  ];
-  for (const title of titles) {
-    for (const char of title) {
-      assert.ok(covered.has(char), `字体子集缺字 ${char}，来自标题 ${title}`);
-    }
-  }
+  const covered = new Set(parseChars(readFileSync(file, 'utf8')));
+  const needed = collectDisplayChars();
+  const missing = needed.filter((char) => !covered.has(char));
+  assert.deepEqual(missing, [], `字体子集缺字 ${missing.join(' ')}，改完文案要重跑 node tools/subset-font.mjs`);
+  assert.ok(needed.length > 100, `标题字符串只收集到 ${needed.length} 个字符，收集规则可能失效`);
 });
