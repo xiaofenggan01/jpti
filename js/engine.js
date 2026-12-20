@@ -5,6 +5,9 @@
  *           随机性通过 rng 参数注入，测试里换成可复现的种子。
  *           雷型代号表放在引擎里而不是文案表里，因为解码分享链接必须先认得代号，
  *           而文案表在施工顺序里晚一步才写，两者由 tests/content.test.mjs 对齐。
+ *           代号统一为 2 到 5 个大写字母，用户 2026-12-20 指示，理由是太长的英文词看不懂。
+ *           代号会进分享链接，所以改代号等于让旧链接失效。2026-12-20 把 CHERRY 改成 BOOM、
+ *           RUMBLE 改成 GRRR，旧链接由 decodeLink 以代号不认识为由回退到首页，不另做兼容。
  * 约束：score 要求 20 道题和扫描题全部作答，缺答直接抛错，不做半程计分。
  *       勾了以上都不雷时命中数按 0 算，即使同时勾了别的雷点。
  *       分享链接的校验位只防手滑和随手改参数，不防有心人，不承担安全职责。
@@ -25,7 +28,7 @@ export const TYPE_CODES = Object.freeze({
   'ming-zha-nian-tang': 'POP',
   'ming-zha-tao-tang': 'SNAP',
   'an-zha-nian-tang': 'SODA',
-  'an-zha-tao-tang': 'CHERRY',
+  'an-zha-tao-tang': 'BOOM',
   'ming-men-nian-tang': 'SPARK',
   'ming-men-tao-tang': 'SMOKE',
   'an-men-nian-tang': 'FIZZ',
@@ -35,7 +38,7 @@ export const TYPE_CODES = Object.freeze({
   'an-zha-nian-sang': 'JUMP',
   'an-zha-tao-sang': 'MINE',
   'ming-men-nian-sang': 'FLARE',
-  'ming-men-tao-sang': 'RUMBLE',
+  'ming-men-tao-sang': 'GRRR',
   'an-men-nian-sang': 'RAIN',
   'an-men-tao-sang': 'DUD',
 });

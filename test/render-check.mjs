@@ -34,7 +34,6 @@ const VIEWPORTS = [
 
 /** 正文类选择器，行高必须不小于 1.75。标题、代号、计数这类单行标签不在此列。 */
 const BODY_SELECTORS = [
-  '.hero-sub',
   '.notice',
   '.q-prompt',
   '.option > span:first-child',
@@ -48,13 +47,12 @@ const BODY_SELECTORS = [
   '.quote-list li',
   '.rel-name',
   '.type-item > span',
-  '.site-foot p',
   '.card-hint',
   '.shared-kicker',
 ];
 
 /** 布局容器，右边缘不能超出视口。 */
-const CONTAINER_SELECTORS = '#app, .view, .progress, .quiz-card, .type-card, .block, .quiz-actions, .result-actions, .site-foot';
+const CONTAINER_SELECTORS = '#app, .view, .progress, .quiz-card, .type-card, .block, .quiz-actions, .result-actions';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -184,11 +182,13 @@ function probe(bodySelectors, containerSelectors) {
   }
   const tight = [];
   let minRatio = Infinity;
+  let bodyCount = 0;
   for (const selector of bodySelectors) {
     for (const element of document.querySelectorAll(selector)) {
       if (!visible(element)) {
         continue;
       }
+      bodyCount += 1;
       const style = getComputedStyle(element);
       const ratio = style.lineHeight === 'normal' ? 0 : parseFloat(style.lineHeight) / parseFloat(style.fontSize);
       minRatio = Math.min(minRatio, ratio);
@@ -215,6 +215,7 @@ function probe(bodySelectors, containerSelectors) {
     textCount: textElements.length,
     minSize,
     tooSmall,
+    bodyCount,
     minRatio,
     tight,
   };
@@ -373,7 +374,13 @@ try {
       assertLayout(result, `${viewport.name} 结果区`);
       await page.screenshot({ path: join(OUT, `render-${viewport.name}-result.png`), fullPage: true });
 
-      layout.push({ viewport: viewport.name, minSize: Math.min(home.minSize, quiz.minSize, result.minSize), minRatio: Math.min(home.minRatio, quiz.minRatio, result.minRatio) });
+      layout.push({
+        viewport: viewport.name,
+        minSize: Math.min(home.minSize, quiz.minSize, result.minSize),
+        // 首页可能没有正文选择器元素，minRatio 会是 Infinity，而 evaluate 把 Infinity
+        // 序列化成 null，Math.min 会把 null 当 0。只统计真正见过正文元素的页面。
+        minRatio: Math.min(...[home, quiz, result].filter((snapshot) => snapshot.bodyCount > 0).map((snapshot) => snapshot.minRatio)),
+      });
       problems.push(...pageProblems);
       pageRequests.forEach((url) => requests.add(url));
       await page.close();
@@ -447,6 +454,28 @@ try {
     assert.equal(info.externalUse, 0, '有图标不是引用雪碧图');
     assert.ok(!info.emoji, '页面上有 emoji');
     assert.equal(info.title, 'JPTI 地雷系检测');
+    // 用户 2026-12-20 指示：页面不放声明，不写用时和注册这类说明，只专注玩法
+    const removed = await page.evaluate(() => ({
+      foot: document.querySelectorAll('.site-foot, footer').length,
+      sub: document.querySelectorAll('.hero-sub').length,
+      bodyText: document.body.innerText,
+      description: document.querySelector('meta[name="description"]').content,
+      ogDescription: document.querySelector('meta[property="og:description"]').content,
+    }));
+    assert.deepEqual(
+      { foot: removed.foot, sub: removed.sub },
+      { foot: 0, sub: 0 },
+      '页脚或首页副文案又出现了',
+    );
+    for (const [label, text] of [
+      ['页面文字', removed.bodyText],
+      ['description', removed.description],
+      ['og:description', removed.ogDescription],
+    ]) {
+      for (const phrase of ['纯娱乐', '娱乐', '关于', '不用注册', '无需注册', '3 分钟', '三分钟', '灵感来自', '都是编的']) {
+        assert.ok(!text.includes(phrase), `${label} 里出现了声明字样「${phrase}」`);
+      }
+    }
     await page.close();
     return '字体族 ZCOOL QingKe HuangYou，状态 loaded，字重范围 100 900';
   });

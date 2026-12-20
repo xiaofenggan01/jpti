@@ -116,8 +116,7 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-#app,
-.site-foot {
+#app {
   width: min(100% - 32px, 720px);
   margin: 0 auto;
 }
@@ -241,10 +240,7 @@ button {
 .hero-title {
   font: 800 34px/1.3 var(--font-display);
   text-wrap: balance;
-}
-
-.hero-sub {
-  font-size: 16px;
+  margin-bottom: 12px;
 }
 
 .hero .btn {
@@ -803,14 +799,7 @@ button {
   background: var(--yellow);
 }
 
-/* 页脚、提示、弹层 */
-
-.site-foot {
-  padding-bottom: 48px;
-  font-size: 14.5px;
-  color: var(--ink-soft);
-  text-align: center;
-}
+/* 提示、弹层 */
 
 .noscript {
   padding: 16px;

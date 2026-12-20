@@ -2,6 +2,18 @@
 
 时间倒序。每次改动完成后立即更新，不积压补写。
 
+## 2026-12-20 10:46
+
+### [FEAT] 警示定位落稿：文案与选项全量重写，代号改短，删光声明
+
+| 字段 | 内容 |
+|---|---|
+| **问题/需求** | 用户三轮指示：产品定位是让人看见地雷系群体的真实处境，起警示作用，不美化不遮掩；选项要参考同类测试写成真实可信的日常行为；代号统一 2 到 5 个字母；删掉页脚关于声明和约 3 分钟不用注册的副文案 |
+| **根因/方案** | types.js 18 型全量重写：圈内术语直接入文（OD、裏垢、Strong Zero、夜行性等），行为和代价同现，边界是不写方法细节。questions.js 80 条选项换成第一人称真实日常行为。乌云改晴天娃娃（贴纸重画倒挂娃娃），代号 CHERRY 改 BOOM、RUMBLE 改 GRRR，引擎、贴纸键、封面清单同步。index.html 删页脚与 hero 副文案，meta 收成纯玩法描述，css 删两条孤儿规则，走查新增页面零声明断言。内容测试新增代号长度、术语白名单、方法细节禁词、零声明四类机检。修一个走查脚本潜伏缺陷：evaluate 把 Infinity 序列化成 null，Math.min 把 null 当 0，行高汇总显示 0.00，改为只统计见过正文元素的页面 |
+| **改动范围** | js/data/types.js、js/data/questions.js、js/engine.js、js/stickers.js、index.html、css/jpti.css、tools/make-og.mjs、assets/fonts/、assets/og-cover.png、tests/content.test.mjs、tests/engine.test.mjs、test/render-check.mjs、PRD.md、docs/ 全部文档 |
+| **影响面** | 旧分享链接（CHERRY、RUMBLE 及改文案前所有校验位）失效回首页；旧会话选项文案与题库不一致，恢复时整份作废。计分结构不变，16 型四维映射不变。单测 39 条、走查 11 项全过，四视口截图与 18 卡拼图逐张肉眼核对 |
+| **状态** | ✅ 已完成 |
+
 ## 2026-12-20 02:40
 
 ### [FEAT] 每题选项扩到 4 个，同极表述不相邻

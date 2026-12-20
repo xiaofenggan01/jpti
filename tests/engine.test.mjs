@@ -97,7 +97,7 @@ test('每维 5 题多数决，3 比 2 取多数', () => {
     [SCAN_KEY]: ['l03'],
   };
   const result = score(answers);
-  assert.equal(result.type, 'RUMBLE');
+  assert.equal(result.type, 'GRRR');
   assert.deepEqual(result.dims.bury, { ming: 3, an: 2, winner: 'ming' });
   assert.deepEqual(result.dims.fuse, { zha: 2, men: 3, winner: 'men' });
   assert.deepEqual(result.dims.magnet, { nian: 2, tao: 3, winner: 'tao' });
@@ -133,7 +133,7 @@ test('命中 12 个雷点覆盖为雷区本身', () => {
   const all = LANDMINES.map((landmine) => landmine.id);
   const result = score({ ...answerAll({ bury: 'ming', fuse: 'men', magnet: 'tao', coat: 'sang' }), [SCAN_KEY]: all });
   assert.equal(result.type, 'FIELD');
-  assert.equal(result.base, 'RUMBLE');
+  assert.equal(result.base, 'GRRR');
   assert.equal(result.hidden, 'FIELD');
   assert.equal(result.hitCount, MAX_HITS);
   assert.equal(result.density, 1);

@@ -22,7 +22,7 @@ const FONT = join(ROOT, 'assets/fonts/zcool-qingke-huangyou-subset.woff2');
 const WIDTH = 1200;
 const HEIGHT = 630;
 
-const COVER_STICKERS = ['POP', 'SODA', 'SPARK', 'FRAG', 'TICK', 'CHERRY', 'FLARE', 'JUMP'];
+const COVER_STICKERS = ['POP', 'SODA', 'SPARK', 'FRAG', 'TICK', 'BOOM', 'FLARE', 'JUMP'];
 
 const CHROME_PATHS = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',

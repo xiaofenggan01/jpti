@@ -24,12 +24,12 @@ import { TYPE_CODES, HIDDEN_CODES, MAX_HITS } from '../js/engine.js';
 import { collectDisplayChars, parseChars } from '../tools/subset-font.mjs';
 import { STICKER_IDS, stickerSvg } from '../js/stickers.js';
 
-/** 已批方案里的一句话，逐字比对用。 */
+/** 已批方案里的一句话，逐字比对用。2026-12-20 用户批准警示定位后 RAIN 与 FIELD 换了新句。 */
 const APPROVED_LINES = {
   POP: '谁都知道你会爆，你还是每次都爆给人看。',
   SNAP: '响得干脆，响完就没影，事后也不记仇。',
   SODA: '看着甜甜的，被人晃过之后，开盖就喷。',
-  CHERRY: '名字可爱，威力不讲道理，引线自带。',
+  BOOM: '名字可爱，威力不讲道理，引线自带。',
   SPARK: '名字里有雷，其实只冒火花，舍不得炸你。',
   SMOKE: '打过招呼就走，留下一阵彩色的烟。',
   FIZZ: '含进嘴里才知道，你一直在噼里啪啦。',
@@ -39,12 +39,19 @@ const APPROVED_LINES = {
   JUMP: '平时埋着，一踩就跳起来贴脸炸。',
   MINE: '漂在深水区，撞上才响，从不主动追人。',
   FLARE: '一声不响地升到最高，只为了让你看见。',
-  RUMBLE: '天边一直咕噜咕噜，就是不下雨。',
-  RAIN: '跟在你头顶，不打雷，只下雨。',
+  GRRR: '天边一直咕噜咕噜，就是不下雨。',
+  RAIN: '晴天娃娃，挂在别人需要晴天的地方。',
   DUD: '踩上去不响，只是往下沉了沉。',
   EOD: '十二个雷点一个没中。探测器没见过这种场面。',
   FIELD: '你这里不用找雷。整片都是。',
 };
+
+/**
+ * 允许出现在雷型文案里的拉丁字母词，全部是圈内真实用语。用户 2026-12-20 定位：
+ * 这个测试要让人看见地雷系群体的真实处境，所以术语原样入文，不换成看不懂的比喻。
+ * 白名单之外一律拦住，新增术语必须在这里登记。
+ */
+const ALLOWED_LATIN_WORDS = ['OD', 'Strong', 'Zero'];
 
 /** 规则 42 禁用的标点，加上感叹号、问号和双省略号。 */
 const FORBIDDEN_PUNCTUATION = ['——', '—', '“', '”', '‘', '’', '「', '」', '"', "'", '（', '）', '(', ')', '！', '!', '？', '?', '……'];
@@ -167,8 +174,7 @@ test('雷型表：16 个四维组合各出现一次，文案表与引擎的代�
 });
 
 test('贴纸：每个雷型的贴纸键都有生成器，18 个键各不相同', () => {
-  assert.deepEqual([...STICKER_IDS].sort(), [...new Set(TYPE_ORDER.map((code) => TYPES[code].sticker))].sort());
-  for (const code of TYPE_ORDER) {
+  assert.deepEqual([...STICKER_IDS].sort(), [...new Set(TYPE_ORDER.map((code) => TYPES[code].sticker))].sort());  for (const code of TYPE_ORDER) {
     assert.ok(STICKER_IDS.includes(TYPES[code].sticker), `${code} 的贴纸键 ${TYPES[code].sticker} 没有生成器`);
     const svg = stickerSvg(TYPES[code].sticker, { size: 100 });
     assert.ok(!/undefined|NaN|Infinity/.test(svg), `${code} 的贴纸里混进了脏值`);
@@ -214,6 +220,20 @@ test('一句话与已批方案逐字一致', () => {
   }
 });
 
+test('代号长度：每个雷型代号是 2 到 5 个大写字母', () => {
+  // 用户 2026-12-20 指示：太长的英文词看不懂，代号统一 2 到 5 个字母
+  for (const code of TYPE_ORDER) {
+    assert.match(code, /^[A-Z]{2,5}$/, `${code} 的代号不是 2 到 5 个大写字母`);
+    assert.equal(TYPES[code].code, code);
+  }
+  for (const code of Object.values(TYPE_CODES)) {
+    assert.match(code, /^[A-Z]{2,5}$/, `引擎里的代号 ${code} 不是 2 到 5 个大写字母`);
+  }
+  for (const code of Object.keys(HIDDEN_CODES)) {
+    assert.match(code, /^[A-Z]{2,5}$/, `隐藏型代号 ${code} 不是 2 到 5 个大写字母`);
+  }
+});
+
 test('禁用标点：题库、维度文案和雷型文案里都不出现', () => {
   for (const [label, text] of [...questionStrings(), ...typeStrings(), ...dataStrings()]) {
     for (const mark of FORBIDDEN_PUNCTUATION) {
@@ -254,12 +274,29 @@ test('零 emoji：所有面向用户的字符串里都不出现', () => {
   }
 });
 
-test('界面文案全中文：雷型文案里不出现拉丁字母', () => {
+test('拉丁字母：雷型文案里只出现白名单内的圈内术语', () => {
+  const allowed = new Set(ALLOWED_LATIN_WORDS);
   for (const [label, text] of typeStrings()) {
-    assert.ok(!/[A-Za-z]/.test(text), `${label} 出现了英文：${text}`);
+    for (const word of text.match(/[A-Za-z]+/g) ?? []) {
+      assert.ok(allowed.has(word), `${label} 出现了白名单外的英文 ${word}：${text}`);
+    }
   }
   for (const code of TYPE_ORDER) {
     assert.ok(!/[A-Za-z]/.test(TYPES[code].name), `${code} 的名称出现了英文`);
+  }
+});
+
+test('警示边界：文案不出现具体药名、剂量和自伤方式', () => {
+  // 用户 2026-12-20 定位：真实术语入文起警示作用，但不写方法细节
+  const banned = [
+    '毫克', '吃几', '喝几', '混着吃', '一起吃',
+    '割腕', '划手', '划手臂', '刀片', '上吊', '跳楼', '烧炭',
+    '止咳药', '感冒药', '处方药', '安眠药', '白兔',
+  ];
+  for (const [label, text] of [...typeStrings(), ...questionStrings()]) {
+    for (const word of banned) {
+      assert.ok(!text.includes(word), `${label} 出现了方法细节 ${word}：${text}`);
+    }
   }
 });
 
